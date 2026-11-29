@@ -6,6 +6,8 @@ using APVTS = juce::AudioProcessorValueTreeState;
 namespace
 {
 const juce::StringArray waveNames { "Sine", "Triangle", "Saw", "Square" };
+const juce::StringArray ratioNames { "0.5", "1", "2", "3", "3.5", "4", "5", "7", "9", "14" };
+constexpr float ratioValues[] { 0.5f, 1.0f, 2.0f, 3.0f, 3.5f, 4.0f, 5.0f, 7.0f, 9.0f, 14.0f };
 
 std::unique_ptr<juce::AudioParameterFloat> fp (const juce::String& id, const juce::String& name,
                                                float lo, float hi, float def, float skewCentre = -1.0f,
@@ -16,25 +18,41 @@ std::unique_ptr<juce::AudioParameterFloat> fp (const juce::String& id, const juc
     return std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, r, def,
                                                          juce::AudioParameterFloatAttributes().withLabel (label));
 }
+
+// Soft knee above 0.8: transparent for normal levels, never exceeds 1.0.
+inline float softClip (float x)
+{
+    const float a = std::abs (x);
+    if (a <= 0.8f) return x;
+    return std::copysign (0.8f + 0.2f * std::tanh ((a - 0.8f) / 0.2f), x);
+}
 }
 
-VelvetProcessor::VelvetProcessor()
+LumenProcessor::LumenProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "VELVET", createLayout())
+      apvts (*this, nullptr, "LUMEN", createLayout())
 {
     setCurrentProgram (0);
 }
 
-APVTS::ParameterLayout VelvetProcessor::createLayout()
+APVTS::ParameterLayout LumenProcessor::createLayout()
 {
     APVTS::ParameterLayout l;
-    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "oscAWave", 1 }, "Osc A Wave", waveNames, 2));
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "oscAWave", 1 }, "Osc A Wave", waveNames, 1));
+    l.add (fp ("oscALevel", "Osc A Level", 0.0f, 1.0f, 0.8f));
     l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "oscBWave", 1 }, "Osc B Wave", waveNames, 2));
+    l.add (fp ("oscBMix", "Osc B Level", 0.0f, 1.0f, 0.5f));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "oscBOct", 1 }, "Osc B Octave", -2, 2, 0));
     l.add (fp ("oscBDetune", "Osc B Detune", -50.0f, 50.0f, 7.0f, -1.0f, "ct"));
-    l.add (fp ("oscBMix", "Osc B Mix", 0.0f, 1.0f, 0.5f));
     l.add (fp ("sub", "Sub Osc", 0.0f, 1.0f, 0.0f));
     l.add (fp ("glide", "Glide", 0.0f, 1.0f, 0.0f, 0.15f, "s"));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "mono", 1 }, "Mono", false));
+
+    l.add (fp ("fmLevel", "FM Level", 0.0f, 1.0f, 0.0f));
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "fmRatio", 1 }, "FM Ratio", ratioNames, 1));
+    l.add (fp ("fmIndex", "FM Index", 0.0f, 1.0f, 0.35f));
+    l.add (fp ("fmDecay", "FM Decay", 0.05f, 8.0f, 1.2f, 1.0f, "s"));
+    l.add (fp ("fmTine", "Tine", 0.0f, 1.0f, 0.3f));
 
     l.add (fp ("cutoff", "Cutoff", 20.0f, 18000.0f, 2000.0f, 1000.0f, "Hz"));
     l.add (fp ("res", "Resonance", 0.0f, 1.0f, 0.1f));
@@ -50,11 +68,15 @@ APVTS::ParameterLayout VelvetProcessor::createLayout()
     l.add (fp ("fS", "Filter Sustain", 0.0f,   1.0f, 0.3f));
     l.add (fp ("fR", "Filter Release", 0.001f, 6.0f, 0.5f,   0.8f, "s"));
 
-    l.add (fp ("lfoRate", "LFO Rate", 0.05f, 12.0f, 0.5f, 2.0f, "Hz"));
+    l.add (fp ("lfoRate", "LFO Rate", 0.05f, 12.0f, 5.0f, 2.0f, "Hz"));
+    l.add (fp ("lfoDelay", "LFO Delay", 0.0f, 3.0f, 0.0f, 0.6f, "s"));
     l.add (fp ("lfoCutoff", "LFO > Cutoff", 0.0f, 1.0f, 0.0f));
     l.add (fp ("lfoPitch", "LFO > Pitch", 0.0f, 1.0f, 0.0f));
 
-    l.add (fp ("drive", "Drive", 0.0f, 1.0f, 0.15f));
+    l.add (fp ("width", "Stereo Width", 0.0f, 1.0f, 0.4f));
+    l.add (fp ("tremDepth", "Tremolo", 0.0f, 1.0f, 0.0f));
+    l.add (fp ("tremRate", "Tremolo Rate", 0.5f, 10.0f, 4.5f, 3.0f, "Hz"));
+    l.add (fp ("drive", "Drive", 0.0f, 1.0f, 0.1f));
     l.add (fp ("chorus", "Chorus", 0.0f, 1.0f, 0.3f));
     l.add (fp ("delayMix", "Delay Mix", 0.0f, 1.0f, 0.0f));
     l.add (fp ("delayTime", "Delay Time", 20.0f, 1500.0f, 375.0f, 400.0f, "ms"));
@@ -65,163 +87,236 @@ APVTS::ParameterLayout VelvetProcessor::createLayout()
     return l;
 }
 
-bool VelvetProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool LumenProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
     return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
 }
 
-void VelvetProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void LumenProcessor::prepareToPlay (double sampleRate, int)
 {
+    // The host's block size is ignored on purpose: everything runs in kMaxChunk pieces,
+    // so a host that sends bigger blocks than it announced can't overrun any buffer.
     sr = sampleRate;
-    engine.prepare (sampleRate, samplesPerBlock);
-    juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) samplesPerBlock, 2 };
+    engine.prepare (sampleRate);
+    work.setSize (2, lumen::kMaxChunk);
+    juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) lumen::kMaxChunk, 2 };
     chorus.prepare (spec);
     chorus.setCentreDelay (9.0f);
     chorus.setRate (0.6f);
+    chorus.setFeedback (0.0f);
     reverb.prepare (spec);
     delayBuffer.setSize (2, (int) (sampleRate * 2.0) + 1);
-    delayBuffer.clear();
-    delayWrite = 0;
-    delayTimeSmoothed = apvts.getRawParameterValue ("delayTime")->load();
+    delayTimeSmoothed = pv ("delayTime");
     masterGain.reset (sampleRate, 0.05);
+    masterGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (pv ("master")));
+    tremPhase = 0.0f;
+    clearTails();
     keyboardState.reset();
 }
 
-static float pv (APVTS& s, const char* id) { return s.getRawParameterValue (id)->load(); }
-
-velvet::VoiceParams VelvetProcessor::readParams()
+void LumenProcessor::reset()
 {
-    velvet::VoiceParams p;
-    p.waveA = (int) pv (apvts, "oscAWave");
-    p.waveB = (int) pv (apvts, "oscBWave");
-    p.detuneCents = pv (apvts, "oscBDetune");
-    p.mixB = pv (apvts, "oscBMix");
-    p.sub = pv (apvts, "sub");
-    p.glideSec = pv (apvts, "glide");
-    p.cutoff = pv (apvts, "cutoff");
-    p.res = pv (apvts, "res");
-    p.fenv = pv (apvts, "fenv");
-    p.keyTrack = pv (apvts, "keyTrack");
-    p.lfoRate = pv (apvts, "lfoRate");
-    p.lfoCutoff = pv (apvts, "lfoCutoff");
-    p.lfoPitch = pv (apvts, "lfoPitch");
-    p.ampEnv  = { pv (apvts, "aA"), pv (apvts, "aD"), pv (apvts, "aS"), pv (apvts, "aR") };
-    p.filtEnv = { pv (apvts, "fA"), pv (apvts, "fD"), pv (apvts, "fS"), pv (apvts, "fR") };
+    engine.allNotesOff();
+    clearTails();
+}
+
+void LumenProcessor::clearTails()
+{
+    chorus.reset();
+    reverb.reset();
+    delayBuffer.clear();
+    work.clear();
+    delayWrite = 0;
+}
+
+lumen::VoiceParams LumenProcessor::readParams() const
+{
+    lumen::VoiceParams p;
+    p.waveA = (int) pv ("oscAWave");
+    p.levelA = pv ("oscALevel");
+    p.waveB = (int) pv ("oscBWave");
+    p.levelB = pv ("oscBMix");
+    p.octB = std::round (pv ("oscBOct"));
+    p.detuneCents = pv ("oscBDetune");
+    p.sub = pv ("sub");
+    p.glideSec = pv ("glide");
+    p.fmLevel = pv ("fmLevel");
+    p.fmRatio = ratioValues[juce::jlimit (0, 9, (int) pv ("fmRatio"))];
+    p.fmIndex = pv ("fmIndex");
+    p.fmDecay = pv ("fmDecay");
+    p.fmTine = pv ("fmTine");
+    p.cutoff = pv ("cutoff");
+    p.res = pv ("res");
+    p.fenv = pv ("fenv");
+    p.keyTrack = pv ("keyTrack");
+    p.lfoRate = pv ("lfoRate");
+    p.lfoDelay = pv ("lfoDelay");
+    p.lfoCutoff = pv ("lfoCutoff");
+    p.lfoPitch = pv ("lfoPitch");
+    p.width = pv ("width");
+    p.ampEnv  = { pv ("aA"), pv ("aD"), pv ("aS"), pv ("aR") };
+    p.filtEnv = { pv ("fA"), pv ("fD"), pv ("fS"), pv ("fR") };
     return p;
 }
 
-void VelvetProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+LumenProcessor::FxParams LumenProcessor::readFx() const
+{
+    return { pv ("drive"), pv ("chorus"), pv ("tremDepth"), pv ("tremRate"), pv ("delayMix"),
+             pv ("delayTime"), pv ("delayFb"), pv ("reverbMix"), pv ("reverbSize"), pv ("master") };
+}
+
+void LumenProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
+    const int numCh = buffer.getNumChannels();
+
+    keyboardState.processNextMidiBuffer (midi, 0, n, true); // notes from the on-screen keyboard
     buffer.clear();
+    if (n <= 0 || numCh <= 0) return;
 
-    // merge notes played on the on-screen keyboard
-    keyboardState.processNextMidiBuffer (midi, 0, n, true);
-
-    engine.setMono (pv (apvts, "mono") > 0.5f);
+    engine.setMono (pv ("mono") > 0.5f);
     const auto p = readParams();
+    const auto fx = readFx();
 
-    float* left = buffer.getWritePointer (0);
-    int pos = 0;
-    for (const auto meta : midi)
+    chorus.setDepth (0.25f + 0.35f * fx.chorus);
+    chorus.setMix (fx.chorus * 0.6f);
+    juce::dsp::Reverb::Parameters rp;
+    rp.roomSize = 0.3f + 0.69f * fx.reverbSize;
+    rp.damping = 0.45f;
+    rp.width = 1.0f;
+    rp.wetLevel = fx.reverbMix * 0.55f;
+    rp.dryLevel = 1.0f - fx.reverbMix * 0.4f;
+    reverb.setParameters (rp);
+    masterGain.setTargetValue (juce::Decibels::decibelsToGain (fx.masterDb));
+
+    auto it = midi.cbegin();
+    const auto end = midi.cend();
+
+    for (int start = 0; start < n; start += lumen::kMaxChunk)
     {
-        const int evPos = juce::jlimit (0, n, meta.samplePosition);
-        if (evPos > pos) { engine.render (left + pos, evPos - pos, p); pos = evPos; }
-        engine.handleMidi (meta.getMessage(), p);
+        const int len = std::min (lumen::kMaxChunk, n - start);
+        work.clear();
+        float* wl = work.getWritePointer (0);
+        float* wr = work.getWritePointer (1);
+
+        int pos = 0;
+        for (; it != end; ++it)
+        {
+            const auto meta = *it;
+            if (meta.samplePosition >= start + len) break;
+            const int ev = juce::jlimit (0, len, meta.samplePosition - start);
+            if (ev > pos) { engine.render (wl + pos, wr + pos, ev - pos, p); pos = ev; }
+            engine.handleMidi (meta.getMessage(), p);
+        }
+        if (pos < len) engine.render (wl + pos, wr + pos, len - pos, p);
+
+        processFx (wl, wr, len, fx);
+
+        buffer.copyFrom (0, start, work, 0, 0, len);
+        if (numCh > 1)
+            buffer.copyFrom (1, start, work, 1, 0, len);
+        else
+        {
+            buffer.addFrom (0, start, work, 1, 0, len);
+            buffer.applyGain (0, start, len, 0.5f);
+        }
     }
-    if (pos < n) engine.render (left + pos, n - pos, p);
 
-    // drive (mono, pre-stereo): warm tanh saturation, level-compensated
-    const float drive = pv (apvts, "drive");
-    const float dg = 1.0f + drive * 6.0f;
-    const float comp = 1.0f / std::sqrt (dg);
-    for (int i = 0; i < n; ++i) left[i] = std::tanh (left[i] * dg) * comp;
+    // events stamped past the end of the block (misbehaving host): still apply them, e.g. note-offs
+    for (; it != end; ++it)
+        engine.handleMidi ((*it).getMessage(), p);
+}
 
-    const bool stereo = buffer.getNumChannels() > 1;
-    if (stereo) buffer.copyFrom (1, 0, buffer, 0, 0, n);
-
-    if (stereo)
+void LumenProcessor::processFx (float* l, float* r, int n, const FxParams& fx)
+{
+    // drive: warm tanh saturation, level-compensated
+    if (fx.drive > 0.001f)
     {
-        juce::dsp::AudioBlock<float> block (buffer);
-        juce::dsp::ProcessContextReplacing<float> ctx (block);
-
-        const float ch = pv (apvts, "chorus");
-        chorus.setDepth (0.25f + 0.35f * ch);
-        chorus.setMix (ch * 0.6f);
-        chorus.setFeedback (0.0f);
-        chorus.process (ctx);
-
-        renderDelay (buffer);
-
-        juce::dsp::Reverb::Parameters rp;
-        const float rm = pv (apvts, "reverbMix");
-        rp.roomSize = 0.3f + 0.69f * pv (apvts, "reverbSize");
-        rp.damping = 0.45f;
-        rp.width = 1.0f;
-        rp.wetLevel = rm * 0.55f;
-        rp.dryLevel = 1.0f - rm * 0.4f;
-        reverb.setParameters (rp);
-        reverb.process (ctx);
+        const float dg = 1.0f + fx.drive * 6.0f;
+        const float comp = 1.0f / std::sqrt (dg);
+        for (int i = 0; i < n; ++i)
+        {
+            l[i] = std::tanh (l[i] * dg) * comp;
+            r[i] = std::tanh (r[i] * dg) * comp;
+        }
     }
 
-    masterGain.setTargetValue (juce::Decibels::decibelsToGain (pv (apvts, "master")));
+    // stereo tremolo / auto-pan (classic EP effect)
+    {
+        const float inc = fx.tremRate / (float) sr;
+        for (int i = 0; i < n; ++i)
+        {
+            if (fx.tremDepth > 0.001f)
+            {
+                const float s = std::sin (lumen::kTwoPi * tremPhase);
+                l[i] *= 1.0f - fx.tremDepth * (0.5f + 0.5f * s);
+                r[i] *= 1.0f - fx.tremDepth * (0.5f - 0.5f * s);
+            }
+            tremPhase += inc;
+            if (tremPhase >= 1.0f) tremPhase -= 1.0f;
+        }
+    }
+
+    juce::dsp::AudioBlock<float> block (work);
+    auto sub = block.getSubBlock (0, (size_t) n);
+    juce::dsp::ProcessContextReplacing<float> ctx (sub);
+    chorus.process (ctx);
+
+    // ping-pong delay
+    {
+        const int len = delayBuffer.getNumSamples();
+        auto* dl = delayBuffer.getWritePointer (0);
+        auto* dr = delayBuffer.getWritePointer (1);
+        for (int i = 0; i < n; ++i)
+        {
+            delayTimeSmoothed += (fx.delayTime - delayTimeSmoothed) * 0.0005f;
+            const float delaySamples = juce::jlimit (1.0f, (float) len - 2.0f, delayTimeSmoothed * 0.001f * (float) sr);
+            float readPos = (float) delayWrite - delaySamples;
+            if (readPos < 0.0f) readPos += (float) len;
+            const int i0 = juce::jlimit (0, len - 1, (int) readPos);
+            const int i1 = (i0 + 1) % len;
+            const float frac = readPos - (float) i0;
+            const float wl = dl[i0] + frac * (dl[i1] - dl[i0]);
+            const float wr = dr[i0] + frac * (dr[i1] - dr[i0]);
+            dl[delayWrite] = l[i] + wr * fx.delayFb;
+            dr[delayWrite] = wl * fx.delayFb;
+            delayWrite = (delayWrite + 1) % len;
+            l[i] += wl * fx.delayMix;
+            r[i] += wr * fx.delayMix;
+        }
+    }
+
+    reverb.process (ctx);
+
+    // master level + soft clip; if anything ever goes non-finite, reset instead of blasting noise
+    bool bad = false;
     for (int i = 0; i < n; ++i)
     {
         const float g = masterGain.getNextValue();
-        for (int c = 0; c < buffer.getNumChannels(); ++c)
-        {
-            auto* d = buffer.getWritePointer (c);
-            d[i] = std::tanh (d[i] * g); // gentle safety limiter
-        }
+        l[i] = softClip (l[i] * g);
+        r[i] = softClip (r[i] * g);
+        if (! (std::abs (l[i]) <= 1.0f) || ! (std::abs (r[i]) <= 1.0f)) bad = true;
     }
-}
-
-void VelvetProcessor::renderDelay (juce::AudioBuffer<float>& buffer)
-{
-    const float mix = pv (apvts, "delayMix");
-    const float fb = pv (apvts, "delayFb");
-    const float targetMs = pv (apvts, "delayTime");
-    const int len = delayBuffer.getNumSamples();
-    auto* dl = delayBuffer.getWritePointer (0);
-    auto* dr = delayBuffer.getWritePointer (1);
-    auto* l = buffer.getWritePointer (0);
-    auto* r = buffer.getWritePointer (1);
-
-    for (int i = 0; i < buffer.getNumSamples(); ++i)
+    if (bad)
     {
-        delayTimeSmoothed += (targetMs - delayTimeSmoothed) * 0.0005f;
-        const float delaySamples = juce::jlimit (1.0f, (float) len - 2.0f, delayTimeSmoothed * 0.001f * (float) sr);
-        float readPos = (float) delayWrite - delaySamples;
-        if (readPos < 0) readPos += (float) len;
-        const int i0 = (int) readPos;
-        const int i1 = (i0 + 1) % len;
-        const float frac = readPos - (float) i0;
-        const float wl = dl[i0] + frac * (dl[i1] - dl[i0]);
-        const float wr = dr[i0] + frac * (dr[i1] - dr[i0]);
-
-        // ping-pong: left feeds right and vice versa
-        dl[delayWrite] = l[i] + wr * fb;
-        dr[delayWrite] = wl * fb;
-        delayWrite = (delayWrite + 1) % len;
-
-        l[i] += wl * mix;
-        r[i] += wr * mix;
+        engine.allNotesOff();
+        clearTails();
     }
 }
 
-int VelvetProcessor::getNumPrograms() { return (int) velvet::getFactoryPresets().size(); }
+int LumenProcessor::getNumPrograms() { return (int) lumen::getFactoryPresets().size(); }
 
-const juce::String VelvetProcessor::getProgramName (int index)
+const juce::String LumenProcessor::getProgramName (int index)
 {
-    const auto& ps = velvet::getFactoryPresets();
+    const auto& ps = lumen::getFactoryPresets();
     return juce::isPositiveAndBelow (index, (int) ps.size()) ? ps[(size_t) index].name : juce::String();
 }
 
-void VelvetProcessor::setCurrentProgram (int index)
+void LumenProcessor::setCurrentProgram (int index)
 {
-    const auto& ps = velvet::getFactoryPresets();
+    const auto& ps = lumen::getFactoryPresets();
     if (! juce::isPositiveAndBelow (index, (int) ps.size())) return;
     currentPreset = index;
 
@@ -233,18 +328,20 @@ void VelvetProcessor::setCurrentProgram (int index)
     for (const auto& [id, value] : ps[(size_t) index].values)
         if (auto* rp = apvts.getParameter (id))
             rp->setValueNotifyingHost (rp->convertTo0to1 (value));
+        else
+            jassertfalse; // typo in a preset parameter ID
 
     ++presetChangeCounter;
 }
 
-void VelvetProcessor::getStateInformation (juce::MemoryBlock& destData)
+void LumenProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("preset", currentPreset, nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
-void VelvetProcessor::setStateInformation (const void* data, int sizeInBytes)
+void LumenProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (apvts.state.getType()))
@@ -256,6 +353,6 @@ void VelvetProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
 }
 
-juce::AudioProcessorEditor* VelvetProcessor::createEditor() { return new VelvetEditor (*this); }
+juce::AudioProcessorEditor* LumenProcessor::createEditor() { return new LumenEditor (*this); }
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new VelvetProcessor(); }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new LumenProcessor(); }

@@ -5,21 +5,23 @@
 #include "SynthEngine.h"
 #include "Presets.h"
 
-class VelvetProcessor : public juce::AudioProcessor
+class LumenProcessor : public juce::AudioProcessor
 {
 public:
-    VelvetProcessor();
-    ~VelvetProcessor() override = default;
+    LumenProcessor();
+    ~LumenProcessor() override = default;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "Velvet"; }
+    const juce::String getName() const override { return "Lumen"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -42,18 +44,26 @@ public:
     std::atomic<int> presetChangeCounter { 0 };
 
 private:
-    velvet::VoiceParams readParams();
-    void renderDelay (juce::AudioBuffer<float>& buffer);
+    struct FxParams
+    {
+        float drive, chorus, tremDepth, tremRate, delayMix, delayTime, delayFb, reverbMix, reverbSize, masterDb;
+    };
 
-    velvet::SynthEngine engine;
+    float pv (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
+    lumen::VoiceParams readParams() const;
+    FxParams readFx() const;
+    void processFx (float* l, float* r, int n, const FxParams& fx);
+    void clearTails();
+
+    lumen::SynthEngine engine;
     juce::dsp::Chorus<float> chorus;
     juce::dsp::Reverb reverb;
-    juce::AudioBuffer<float> delayBuffer;
+    juce::AudioBuffer<float> work, delayBuffer;
     int delayWrite = 0;
-    float delayTimeSmoothed = 375.0f;
+    float delayTimeSmoothed = 375.0f, tremPhase = 0.0f;
     juce::SmoothedValue<float> masterGain;
     double sr = 44100.0;
     int currentPreset = 0;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VelvetProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LumenProcessor)
 };

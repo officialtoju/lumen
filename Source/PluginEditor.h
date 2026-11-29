@@ -1,22 +1,22 @@
 #pragma once
 #include "PluginProcessor.h"
 
-inline juce::Font velvetFont (float height, int style = juce::Font::plain)
+inline juce::Font lumenFont (float height, int style = juce::Font::plain)
 {
     return juce::Font (juce::FontOptions (height, style));
 }
 
-class VelvetLookAndFeel : public juce::LookAndFeel_V4
+class LumenLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    VelvetLookAndFeel();
+    LumenLookAndFeel();
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos,
                            float startAngle, float endAngle, juce::Slider&) override;
     void drawComboBox (juce::Graphics&, int w, int h, bool down, int, int, int, int, juce::ComboBox&) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool highlighted, bool down) override;
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
-    juce::Font getComboBoxFont (juce::ComboBox&) override { return velvetFont (13.0f); }
-    juce::Font getPopupMenuFont() override { return velvetFont (13.0f); }
+    juce::Font getComboBoxFont (juce::ComboBox&) override { return lumenFont (13.0f); }
+    juce::Font getPopupMenuFont() override { return lumenFont (13.0f); }
 };
 
 // Rotary knob with caption, bound to a parameter.
@@ -32,6 +32,19 @@ private:
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
 };
 
+// Captioned drop-down bound to a choice parameter.
+class ChoiceBox : public juce::Component
+{
+public:
+    ChoiceBox (juce::AudioProcessorValueTreeState& s, const juce::String& paramID, const juce::String& caption);
+    void resized() override;
+    void paint (juce::Graphics&) override;
+private:
+    juce::ComboBox box;
+    juce::String caption;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+};
+
 class Panel : public juce::Component
 {
 public:
@@ -39,23 +52,26 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void addKnob (Knob* k) { knobs.add (k); addAndMakeVisible (k); }
-    juce::Rectangle<int> content() const { return getLocalBounds().reduced (10).withTrimmedTop (24); }
-    juce::Array<juce::Component*> extraLeft; // components laid out before the knobs
-    int extraWidth = 110;
+    void addChoice (ChoiceBox* c) { choices.add (c); addAndMakeVisible (c); }
+    void setTitleComponent (juce::Component* c) { titleComponent = c; addAndMakeVisible (c); }
 private:
     juce::String title;
     juce::OwnedArray<Knob> knobs;
+    juce::OwnedArray<ChoiceBox> choices;
+    juce::Component* titleComponent = nullptr;
 };
 
-class VelvetEditor : public juce::AudioProcessorEditor,
-                     private juce::ListBoxModel,
-                     private juce::Timer
+class LumenEditor : public juce::AudioProcessorEditor,
+                    private juce::ListBoxModel,
+                    private juce::Timer
 {
 public:
-    explicit VelvetEditor (VelvetProcessor&);
-    ~VelvetEditor() override;
+    explicit LumenEditor (LumenProcessor&);
+    ~LumenEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
+
+    static constexpr int baseWidth = 1180, baseHeight = 760;
 
 private:
     // preset browser
@@ -67,8 +83,8 @@ private:
     void selectPreset (int presetIndex);
     void stepPreset (int delta);
 
-    VelvetProcessor& proc;
-    VelvetLookAndFeel lnf;
+    LumenProcessor& proc;
+    LumenLookAndFeel lnf;
 
     juce::OwnedArray<juce::TextButton> categoryButtons;
     juce::String currentCategory = "All";
@@ -76,19 +92,18 @@ private:
     juce::ListBox presetList;
     juce::Label presetName;
     juce::TextButton prevButton { "<" }, nextButton { ">" };
+    juce::Rectangle<int> browserArea;
 
-    Panel oscPanel { "OSCILLATORS" }, filterPanel { "FILTER" }, ampPanel { "AMP ENVELOPE" },
-          fenvPanel { "FILTER ENVELOPE" }, lfoPanel { "LFO" }, fxPanel { "EFFECTS" };
+    Panel oscPanel { "OSCILLATORS" }, fmPanel { "FM  /  TINE" }, filterPanel { "FILTER" },
+          ampPanel { "AMP ENVELOPE" }, fenvPanel { "FILTER ENVELOPE" }, lfoPanel { "LFO  /  VIBRATO" },
+          motionPanel { "MOTION" }, fxPanel { "EFFECTS" };
 
-    juce::ComboBox waveA, waveB;
-    juce::Label waveALabel, waveBLabel;
     juce::ToggleButton monoButton { "MONO" };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> waveAAtt, waveBAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoAtt;
     std::unique_ptr<Knob> masterKnob;
 
     juce::MidiKeyboardComponent keyboard;
     int lastPresetCounter = -1;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VelvetEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LumenEditor)
 };
