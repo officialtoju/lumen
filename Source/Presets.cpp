@@ -86,7 +86,7 @@ const std::vector<Preset>& getFactoryPresets()
             {"cutoff",12000},{"fenv",0},{"keyTrack",0},
             {"aA",0.001f},{"aD",4.0f},{"aS",0},{"aR",2.5f},
             {"width",0.6f},{"chorus",0.3f},{"delayMix",0.25f},{"delayTime",500},{"delayFb",0.45f},
-            {"reverbMix",0.5f},{"reverbSize",0.85f} } },
+            {"reverbMix",0.5f},{"reverbSize",0.85f},{"master",-6} } },
 
         { "Music Box", "Bells", {
             {"oscALevel",0},{"oscBMix",0},
@@ -94,7 +94,7 @@ const std::vector<Preset>& getFactoryPresets()
             {"cutoff",14000},{"fenv",0},{"keyTrack",0},
             {"aA",0.001f},{"aD",2.0f},{"aS",0},{"aR",1.5f},
             {"width",0.5f},{"chorus",0.2f},{"delayMix",0.15f},{"delayTime",375},{"delayFb",0.35f},
-            {"reverbMix",0.45f},{"reverbSize",0.8f} } },
+            {"reverbMix",0.45f},{"reverbSize",0.8f},{"master",-5} } },
 
         { "Glass Mallet", "Bells", {
             {"oscAWave",0},{"oscALevel",0.3f},{"oscBMix",0},
