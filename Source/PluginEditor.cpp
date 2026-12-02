@@ -2,14 +2,19 @@
 
 namespace colours
 {
-const juce::Colour bg       { 0xff0f1014 };
-const juce::Colour panel    { 0xff181a20 };
-const juce::Colour panelHi  { 0xff20232b };
-const juce::Colour outline  { 0xff2a2d36 };
-const juce::Colour text     { 0xffe6e6ea };
-const juce::Colour textDim  { 0xff8a8d98 };
-const juce::Colour accent   { 0xffd4af6a }; // warm gold
-const juce::Colour accent2  { 0xff8f7cff }; // soft violet
+// White / grey / blue theme
+const juce::Colour bg       { 0xffeef1f6 }; // light grey window
+const juce::Colour panel    { 0xffffffff }; // white panels
+const juce::Colour panelHi  { 0xfff3f5f9 }; // grey fields (drop-downs, buttons)
+const juce::Colour outline  { 0xffd5dbe5 }; // grey borders and knob tracks
+const juce::Colour text     { 0xff1d4ed8 }; // blue lettering
+const juce::Colour caption  { 0xff3b6fe6 }; // lighter blue for knob captions
+const juce::Colour textDim  { 0xff8792a6 }; // grey for secondary text
+const juce::Colour accent   { 0xff2563eb }; // blue
+const juce::Colour accent2  { 0xff93c5fd }; // light blue (arc gradient start)
+const juce::Colour onAccent { 0xffffffff }; // text on blue
+const juce::Colour knobTop  { 0xffffffff };
+const juce::Colour knobBot  { 0xffdde3ec };
 }
 
 //==============================================================================
@@ -23,13 +28,16 @@ LumenLookAndFeel::LumenLookAndFeel()
     setColour (juce::ComboBox::arrowColourId, accent);
     setColour (juce::PopupMenu::backgroundColourId, panel);
     setColour (juce::PopupMenu::textColourId, text);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, accent.withAlpha (0.25f));
-    setColour (juce::PopupMenu::highlightedTextColourId, text);
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, accent);
+    setColour (juce::PopupMenu::highlightedTextColourId, onAccent);
     setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
     setColour (juce::TextButton::buttonColourId, panelHi);
     setColour (juce::TextButton::buttonOnColourId, accent);
-    setColour (juce::TextButton::textColourOffId, textDim);
-    setColour (juce::TextButton::textColourOnId, bg);
+    setColour (juce::TextButton::textColourOffId, text);
+    setColour (juce::TextButton::textColourOnId, onAccent);
+    setColour (juce::CaretComponent::caretColourId, accent);
+    setColour (juce::TextEditor::highlightColourId, accent2);
+    setColour (juce::TextEditor::highlightedTextColourId, text);
     setColour (juce::Label::textColourId, text);
     setColour (juce::Slider::textBoxTextColourId, text);
     setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
@@ -62,15 +70,17 @@ void LumenLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w,
     g.strokePath (valArc, juce::PathStrokeType (track, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     const float bodyR = radius - track * 3.2f;
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2c2f38), c.x, c.y - bodyR,
-                                             juce::Colour (0xff15171c), c.x, c.y + bodyR, false));
+    // soft drop shadow, then a light grey knob body
+    g.setColour (juce::Colour (0xff1e293b).withAlpha (0.10f));
+    g.fillEllipse (c.x - bodyR, c.y - bodyR + 2.0f, bodyR * 2.0f, bodyR * 2.0f);
+    g.setGradientFill (juce::ColourGradient (knobTop, c.x, c.y - bodyR, knobBot, c.x, c.y + bodyR, false));
     g.fillEllipse (c.x - bodyR, c.y - bodyR, bodyR * 2.0f, bodyR * 2.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.5f));
+    g.setColour (outline);
     g.drawEllipse (c.x - bodyR, c.y - bodyR, bodyR * 2.0f, bodyR * 2.0f, 1.0f);
 
     juce::Path ptr;
     ptr.addRoundedRectangle (-1.25f, -bodyR + 3.0f, 2.5f, bodyR * 0.45f, 1.0f);
-    g.setColour (text);
+    g.setColour (accent);
     g.fillPath (ptr, juce::AffineTransform::rotation (angle).translated (c.x, c.y));
 }
 
@@ -94,11 +104,11 @@ void LumenLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& 
     using namespace colours;
     auto r = b.getLocalBounds().toFloat().reduced (1.0f);
     const bool on = b.getToggleState();
-    g.setColour (on ? accent : panelHi.brighter (highlighted ? 0.1f : 0.0f));
+    g.setColour (on ? accent : panelHi.darker (highlighted ? 0.04f : 0.0f));
     g.fillRoundedRectangle (r, 5.0f);
     g.setColour (on ? accent : outline);
     g.drawRoundedRectangle (r, 5.0f, 1.0f);
-    g.setColour (on ? bg : textDim);
+    g.setColour (on ? onAccent : text);
     g.setFont (lumenFont (11.0f, juce::Font::bold));
     g.drawText (b.getButtonText(), r, juce::Justification::centred);
 }
@@ -107,10 +117,16 @@ void LumenLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b,
                                              bool highlighted, bool down)
 {
     auto r = b.getLocalBounds().toFloat().reduced (1.0f);
-    auto c = b.getToggleState() ? colours::accent : base;
-    if (highlighted || down) c = c.brighter (0.08f);
+    const bool on = b.getToggleState();
+    auto c = on ? colours::accent : base;
+    if (highlighted || down) c = on ? c.brighter (0.1f) : c.darker (0.05f);
     g.setColour (c);
     g.fillRoundedRectangle (r, 5.0f);
+    if (! on)
+    {
+        g.setColour (colours::outline);
+        g.drawRoundedRectangle (r, 5.0f, 1.0f);
+    }
 }
 
 //==============================================================================
@@ -132,7 +148,7 @@ void Knob::resized()
 
 void Knob::paint (juce::Graphics& g)
 {
-    g.setColour (colours::textDim);
+    g.setColour (colours::caption);
     g.setFont (lumenFont (11.0f, juce::Font::bold));
     g.drawText (caption.toUpperCase(), getLocalBounds().removeFromTop (16), juce::Justification::centred);
 }
@@ -156,7 +172,7 @@ void ChoiceBox::resized()
 
 void ChoiceBox::paint (juce::Graphics& g)
 {
-    g.setColour (colours::textDim);
+    g.setColour (colours::caption);
     g.setFont (lumenFont (10.5f, juce::Font::bold));
     g.drawText (caption.toUpperCase(), getLocalBounds().removeFromTop (14), juce::Justification::centredLeft);
 }
@@ -288,11 +304,12 @@ LumenEditor::LumenEditor (LumenProcessor& p)
     masterKnob = std::make_unique<Knob> (s, "master", "Master");
     addAndMakeVisible (*masterKnob);
 
-    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colour (0xffe9e9ee));
-    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, juce::Colour (0xff15161a));
-    keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, juce::Colour (0xff9a9aa3));
-    keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, colours::accent.withAlpha (0.8f));
-    keyboard.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, colours::accent.withAlpha (0.3f));
+    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colours::white);
+    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, juce::Colour (0xff5b6577)); // slate grey
+    keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, colours::outline);
+    keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, colours::accent.withAlpha (0.85f));
+    keyboard.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, colours::accent2.withAlpha (0.45f));
+    keyboard.setColour (juce::MidiKeyboardComponent::textLabelColourId, colours::textDim);
     keyboard.setColour (juce::MidiKeyboardComponent::shadowColourId, juce::Colours::transparentBlack);
     keyboard.setColour (juce::MidiKeyboardComponent::upDownButtonBackgroundColourId, colours::panel);
     keyboard.setColour (juce::MidiKeyboardComponent::upDownButtonArrowColourId, colours::accent);
@@ -306,6 +323,7 @@ LumenEditor::LumenEditor (LumenProcessor& p)
     if (auto* c = getConstrainer())
         c->setFixedAspectRatio ((double) baseWidth / (double) baseHeight);
     setSize (baseWidth, baseHeight);
+    timerCallback(); // show the current preset name immediately
     startTimerHz (15);
 }
 
@@ -321,7 +339,7 @@ void LumenEditor::paint (juce::Graphics& g)
     g.fillAll (bg);
 
     auto header = getLocalBounds().removeFromTop (64).toFloat();
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1a1c22), 0, 0, bg, 0, header.getBottom(), false));
+    g.setColour (panel); // white header bar
     g.fillRect (header);
     g.setColour (outline);
     g.drawHorizontalLine (64, 0.0f, (float) getWidth());
@@ -329,7 +347,7 @@ void LumenEditor::paint (juce::Graphics& g)
     g.setColour (accent);
     g.setFont (lumenFont (28.0f, juce::Font::bold));
     g.drawText ("LUMEN", 22, 10, 200, 32, juce::Justification::centredLeft);
-    g.setColour (textDim);
+    g.setColour (caption);
     g.setFont (lumenFont (11.0f));
     g.drawText ("R&B  KEYS  /  BELLS  /  PADS  /  LEADS  /  BASS", 24, 38, 340, 16, juce::Justification::centredLeft);
 
