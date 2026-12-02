@@ -15,8 +15,31 @@ std::unique_ptr<juce::AudioParameterFloat> fp (const juce::String& id, const juc
 {
     juce::NormalisableRange<float> r (lo, hi);
     if (skewCentre > lo) r.setSkewForCentre (skewCentre);
+
+    // Readable values with units, e.g. "9.00 kHz", "350 ms", "45%". The unit is part of the
+    // text (no separate label) so hosts don't show it twice.
+    auto toText = [label] (float v, int) -> juce::String
+    {
+        if (label == "Hz") return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " kHz"
+                                               : juce::String (v, v < 10.0f ? 2 : 0) + " Hz";
+        if (label == "s")  return v < 1.0f ? juce::String (juce::roundToInt (v * 1000.0f)) + " ms"
+                                           : juce::String (v, 2) + " s";
+        if (label == "ms") return juce::String (juce::roundToInt (v)) + " ms";
+        if (label == "dB") return juce::String (v, 1) + " dB";
+        if (label == "ct") return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " ct";
+        return juce::String (juce::roundToInt (v * 100.0f)) + "%";
+    };
+    auto fromText = [label] (const juce::String& t) -> float
+    {
+        float v = t.getFloatValue();
+        if (label == "Hz" && t.containsIgnoreCase ("k")) v *= 1000.0f;
+        else if (label == "s" && t.containsIgnoreCase ("ms")) v /= 1000.0f;
+        else if (label.isEmpty()) v /= 100.0f; // typed as a percentage
+        return v;
+    };
     return std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, r, def,
-                                                         juce::AudioParameterFloatAttributes().withLabel (label));
+        juce::AudioParameterFloatAttributes().withStringFromValueFunction (toText)
+                                             .withValueFromStringFunction (fromText));
 }
 
 // Soft knee above 0.8: transparent for normal levels, never exceeds 1.0.
