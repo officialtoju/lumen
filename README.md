@@ -74,3 +74,6 @@ Tools/
 ```
 
 To add a preset, add an entry to `Source/Presets.cpp`. Any parameter you leave out uses its default value.
+
+## Website
+`site/` is a static landing page (`index.html`, `styles.css`, `app.js`, plus `assets/` with the UI screenshot and MP3 previews). It has no build step, so any static host works, such as GitHub Pages, Netlify or Vercel. The download buttons link to the latest GitHub release.
