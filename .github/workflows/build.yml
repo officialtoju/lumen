@@ -115,6 +115,14 @@ jobs:
         with:
           name: Lumen-Preset-Demos
           path: Lumen-Preset-Demos.zip
+      - name: Website preview screenshots
+        run: |
+          cp site-assets/lumen-ui.png site/assets/lumen-ui.png
+          for size in 1440,4200 390,7600; do
+            google-chrome --headless=new --no-sandbox --hide-scrollbars --virtual-time-budget=4000 \
+              --window-size=$size --screenshot="$PWD/site-assets/preview-${size%%,*}.png" \
+              "file://$PWD/site/index.html"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: Lumen-Site-Assets
