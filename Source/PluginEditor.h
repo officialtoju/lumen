@@ -26,6 +26,7 @@ public:
     Knob (juce::AudioProcessorValueTreeState& s, const juce::String& paramID, const juce::String& caption);
     void resized() override;
     void paint (juce::Graphics&) override;
+    void setCompact(); // no value box; value shows in a popup while dragging
 private:
     juce::Slider slider;
     juce::String caption;

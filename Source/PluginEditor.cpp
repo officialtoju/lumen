@@ -138,7 +138,19 @@ Knob::Knob (juce::AudioProcessorValueTreeState& s, const juce::String& id, const
     slider.setRotaryParameters (juce::degreesToRadians (225.0f), juce::degreesToRadians (495.0f), true);
     auto* param = s.getParameter (id);
     slider.setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
+    // Set on the slider itself: the value box is created before the knob joins the editor,
+    // so it would otherwise pick up the default (dark theme) colours.
+    slider.setColour (juce::Slider::textBoxTextColourId, colours::text);
+    slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
+    slider.setColour (juce::Slider::textBoxHighlightColourId, colours::accent2);
     addAndMakeVisible (slider);
+}
+
+void Knob::setCompact()
+{
+    slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    slider.setPopupDisplayEnabled (true, true, getTopLevelComponent());
 }
 
 void Knob::resized()
@@ -302,6 +314,7 @@ LumenEditor::LumenEditor (LumenProcessor& p)
         addAndMakeVisible (panel);
 
     masterKnob = std::make_unique<Knob> (s, "master", "Master");
+    masterKnob->setCompact();
     addAndMakeVisible (*masterKnob);
 
     keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colours::white);
@@ -317,6 +330,7 @@ LumenEditor::LumenEditor (LumenProcessor& p)
     addAndMakeVisible (keyboard);
 
     rebuildPresetList();
+    sendLookAndFeelChange(); // make every child pick up the Lumen theme
 
     setResizable (true, true);
     setResizeLimits (baseWidth * 8 / 10, baseHeight * 8 / 10, baseWidth * 3 / 2, baseHeight * 3 / 2);
