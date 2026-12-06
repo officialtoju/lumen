@@ -278,6 +278,9 @@ LumenEditor::LumenEditor (LumenProcessor& p)
     fmPanel.addKnob (new Knob (s, "fmDecay", "Decay"));
     fmPanel.addKnob (new Knob (s, "fmTine", "Tine"));
 
+    ladderAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (s, "ladder", ladderButton);
+    ladderButton.setTooltip ("24 dB ladder filter (off = 12 dB)");
+    filterPanel.setTitleComponent (&ladderButton);
     filterPanel.addKnob (new Knob (s, "cutoff", "Cutoff"));
     filterPanel.addKnob (new Knob (s, "res", "Reso"));
     filterPanel.addKnob (new Knob (s, "fenv", "Env Amt"));
@@ -303,14 +306,21 @@ LumenEditor::LumenEditor (LumenProcessor& p)
     motionPanel.addKnob (new Knob (s, "tremRate", "Trem Rate"));
     motionPanel.addKnob (new Knob (s, "chorus", "Chorus"));
 
+    performPanel.addKnob (new Knob (s, "velAmp", "Velocity"));
+    performPanel.addKnob (new Knob (s, "wheelVib", "Whl Vib"));
+    performPanel.addKnob (new Knob (s, "wheelCutoff", "Whl Filt"));
+    performPanel.addKnob (new Knob (s, "atCutoff", "AT Filt"));
+
     fxPanel.addKnob (new Knob (s, "drive", "Drive"));
     fxPanel.addKnob (new Knob (s, "delayMix", "Delay"));
     fxPanel.addKnob (new Knob (s, "delayTime", "Time"));
     fxPanel.addKnob (new Knob (s, "delayFb", "Feedback"));
+    fxPanel.addKnob (new Knob (s, "delayLoCut", "Lo Cut"));
+    fxPanel.addKnob (new Knob (s, "delayHiCut", "Hi Cut"));
     fxPanel.addKnob (new Knob (s, "reverbMix", "Reverb"));
     fxPanel.addKnob (new Knob (s, "reverbSize", "Size"));
 
-    for (auto* panel : { &oscPanel, &fmPanel, &filterPanel, &ampPanel, &fenvPanel, &lfoPanel, &motionPanel, &fxPanel })
+    for (auto* panel : { &oscPanel, &fmPanel, &filterPanel, &ampPanel, &fenvPanel, &lfoPanel, &motionPanel, &performPanel, &fxPanel })
         addAndMakeVisible (panel);
 
     masterKnob = std::make_unique<Knob> (s, "master", "Master");
@@ -426,10 +436,11 @@ void LumenEditor::resized()
     r.removeFromTop (gap);
 
     auto row3 = r.removeFromTop (rowH);
-    const int half = (row3.getWidth() - gap) / 2;
-    lfoPanel.setBounds (row3.removeFromLeft (half));
+    lfoPanel.setBounds (row3.removeFromLeft (third));
     row3.removeFromLeft (gap);
-    motionPanel.setBounds (row3);
+    motionPanel.setBounds (row3.removeFromLeft (third));
+    row3.removeFromLeft (gap);
+    performPanel.setBounds (row3);
     r.removeFromTop (gap);
 
     fxPanel.setBounds (r);

@@ -46,7 +46,7 @@ public:
 private:
     struct FxParams
     {
-        float drive, chorus, tremDepth, tremRate, delayMix, delayTime, delayFb, reverbMix, reverbSize, masterDb;
+        float drive, chorus, tremDepth, tremRate, delayMix, delayTime, delayFb, delayLoCut, delayHiCut, reverbMix, reverbSize, masterDb;
     };
 
     float pv (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
@@ -61,6 +61,7 @@ private:
     juce::AudioBuffer<float> work, delayBuffer;
     int delayWrite = 0;
     float delayTimeSmoothed = 375.0f, tremPhase = 0.0f;
+    float dlyLp[2] {}, dlyHp[2] {};
     juce::SmoothedValue<float> masterGain;
     double sr = 44100.0;
     int currentPreset = 0;

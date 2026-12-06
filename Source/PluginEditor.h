@@ -97,10 +97,10 @@ private:
 
     Panel oscPanel { "OSCILLATORS" }, fmPanel { "FM  /  TINE" }, filterPanel { "FILTER" },
           ampPanel { "AMP ENVELOPE" }, fenvPanel { "FILTER ENVELOPE" }, lfoPanel { "LFO  /  VIBRATO" },
-          motionPanel { "MOTION" }, fxPanel { "EFFECTS" };
+          motionPanel { "MOTION" }, performPanel { "PERFORMANCE" }, fxPanel { "EFFECTS" };
 
-    juce::ToggleButton monoButton { "MONO" };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoAtt;
+    juce::ToggleButton monoButton { "MONO" }, ladderButton { "LADDER" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoAtt, ladderAtt;
     std::unique_ptr<Knob> masterKnob;
 
     juce::MidiKeyboardComponent keyboard;

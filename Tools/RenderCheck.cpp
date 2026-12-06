@@ -82,7 +82,15 @@ int main (int argc, char** argv)
         proc.setCurrentProgram (i);
         proc.reset();
         const auto& preset = presets[(size_t) i];
-        const auto events = phraseFor (preset.category, sr);
+        auto events = phraseFor (preset.category, sr);
+        // presets where the mod wheel opens the filter: sweep it up halfway through the demo
+        for (const auto& [id, v] : preset.values)
+            if (id == "wheelCutoff" && v > 0.0f)
+            {
+                for (int k = 0; k <= 40; ++k)
+                    events.push_back ({ (int) ((2.4 + 0.04 * k) * sr), juce::MidiMessage::controllerEvent (1, 1, k * 100 / 40) });
+                std::stable_sort (events.begin(), events.end(), [] (const Event& x, const Event& y) { return x.time < y.time; });
+            }
         const int total = (int) (sr * 8.0);
         juce::AudioBuffer<float> full (2, total);
         full.clear();

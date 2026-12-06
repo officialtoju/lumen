@@ -26,6 +26,11 @@ struct VoiceParams
     float cutoff = 2000.0f, res = 0.1f, fenv = 0.3f, keyTrack = 0.3f, velToFilter = 0.3f;
     float lfoRate = 5.0f, lfoDelay = 0.0f, lfoCutoff = 0.0f, lfoPitch = 0.0f;
     float width = 0.4f;
+    bool  ladder = false;          // 24 dB ladder instead of the 12 dB SVF
+    float wheelCutoff = 0.0f;      // 0..1 -> mod wheel opens the filter by up to 48 semitones
+    float wheelVib = 0.6f;         // mod wheel -> vibrato (0.6 = Lumen's original behaviour)
+    float atCutoff = 0.0f;         // 0..1 -> aftertouch opens the filter by up to 24 semitones
+    float velAmp = 0.65f;          // velocity -> level (0.65 = original behaviour)
     juce::ADSR::Parameters ampEnv { 0.005f, 0.6f, 0.7f, 0.5f };
     juce::ADSR::Parameters filtEnv { 0.005f, 0.5f, 0.3f, 0.5f };
 };
@@ -101,6 +106,35 @@ private:
     float ic1 = 0.0f, ic2 = 0.0f;
 };
 
+// 4-pole (24 dB/oct) zero-delay-feedback ladder low-pass (Zavalishin TPT), with tanh on the
+// input stage for a warm, slightly driven sound. Stable at any setting.
+class LadderFilter
+{
+public:
+    void reset() { s.fill (0.0f); }
+    float process (float x, float cutoffHz, float resonance, float sampleRate)
+    {
+        cutoffHz = std::clamp (cutoffHz, 20.0f, sampleRate * 0.45f);
+        const float g = std::tan (kPi * cutoffHz / sampleRate);
+        const float G = g / (1.0f + g), b = 1.0f / (1.0f + g);
+        const float k = 3.8f * std::clamp (resonance, 0.0f, 1.0f);
+        const float G2 = G * G, G4 = G2 * G2;
+        const float S = G2 * G * b * s[0] + G2 * b * s[1] + G * b * s[2] + b * s[3];
+        const float y4 = (G4 * x + S) / (1.0f + k * G4);
+        float u = std::tanh (x * (1.0f + 0.5f * k) - k * y4); // partial bass make-up for resonance
+        for (auto& st : s)
+        {
+            const float v = (u - st) * G;
+            const float y = v + st;
+            st = y + v;
+            u = y;
+        }
+        return u;
+    }
+private:
+    std::array<float, 4> s {};
+};
+
 class Voice
 {
 public:
@@ -134,6 +168,7 @@ public:
             subOsc.reset (0.0f);
             fmCar = fmMod = tineMod = 0.0f;
             filter.reset();
+            ladder.reset();
         }
 
         // FM / tine envelopes: harder hits are brighter, high notes decay faster (like a real EP)
@@ -163,7 +198,7 @@ public:
     juce::uint32 getOrder() const { return startOrder; }
 
     void render (float* outL, float* outR, int numSamples, const VoiceParams& p, float pitchBendSemis,
-                 const float* lfo, float vibDepth)
+                 const float* lfo, float vibDepth, float cutoffModSemis)
     {
         if (! isActive()) return;
         amp.setParameters (p.ampEnv);
@@ -173,7 +208,8 @@ public:
         const float bendRatio   = std::exp2 (pitchBendSemis / 12.0f);
         const float keyMul = std::exp2 (p.keyTrack * (float) (note - 60) / 12.0f);
         const float velMul = 1.0f + p.velToFilter * (vel - 0.7f) * 2.0f;
-        const float gain = 0.3f * (0.35f + 0.65f * vel); // headroom for 12-voice chords
+        const float gain = 0.3f * (1.0f - p.velAmp * (1.0f - vel)); // headroom for 12-voice chords
+        const float modMul = std::exp2 (cutoffModSemis / 12.0f);
         const float angle = (std::clamp (pan * p.width, -1.0f, 1.0f) + 1.0f) * kPi * 0.25f;
         const float panL = std::cos (angle) * 1.41421356f, panR = std::sin (angle) * 1.41421356f;
         const bool useFm = p.fmLevel > 0.0001f;
@@ -215,8 +251,10 @@ public:
 
             const float fe = filt.getNextSample();
             const float octaves = p.fenv * 6.0f * fe + p.lfoCutoff * 2.0f * lfoV;
-            const float fc = p.cutoff * keyMul * velMul * std::exp2 (octaves);
-            const float y = filter.process (s * 0.6f, fc, p.res, sampleRate) * amp.getNextSample() * gain;
+            const float fc = p.cutoff * keyMul * velMul * modMul * std::exp2 (octaves);
+            const float filtered = p.ladder ? ladder.process (s * 0.6f, fc, p.res, sampleRate)
+                                            : filter.process (s * 0.6f, fc, p.res, sampleRate);
+            const float y = filtered * amp.getNextSample() * gain;
 
             outL[i] += y * panL;
             outR[i] += y * panR;
@@ -227,6 +265,7 @@ public:
 private:
     Oscillator oscA, oscB, subOsc;
     SVFilter filter;
+    LadderFilter ladder;
     juce::ADSR amp, filt;
     float sampleRate = 44100.0f;
     float currentFreq = 0.0f, targetFreq = 440.0f, glideCoeff = 1.0f, vel = 1.0f, pan = 0.0f;
@@ -294,6 +333,7 @@ public:
         else if (m.isSustainPedalOff()) releaseSustain();
         else if (m.isAllNotesOff() || m.isAllSoundOff()) allNotesOff();
         else if (m.isController() && m.getControllerNumber() == 1) modWheel = (float) m.getControllerValue() / 127.0f;
+        else if (m.isChannelPressure()) aftertouch = (float) m.getChannelPressureValue() / 127.0f;
     }
 
     // Accepts any length: splits internally into chunks of kMaxChunk.
@@ -317,10 +357,14 @@ private:
             lfoPhase += inc;
             if (lfoPhase >= 1.0f) lfoPhase -= 1.0f;
         }
-        const float vibDepth = std::clamp (p.lfoPitch + modWheel * 0.6f, 0.0f, 1.0f); // mod wheel adds vibrato
+        // smooth controller moves so filter sweeps don't zipper
+        wheelSm += (modWheel - wheelSm) * 0.25f;
+        atSm += (aftertouch - atSm) * 0.25f;
+        const float vibDepth = std::clamp (p.lfoPitch + wheelSm * p.wheelVib, 0.0f, 1.0f);
+        const float cutoffMod = p.wheelCutoff * 48.0f * wheelSm + p.atCutoff * 24.0f * atSm;
         for (auto& v : voices)
             if (v.isActive())
-                v.render (outL, outR, n, p, pitchBend, lfoBuf.data(), vibDepth);
+                v.render (outL, outR, n, p, pitchBend, lfoBuf.data(), vibDepth, cutoffMod);
     }
 
     void noteOn (int n, float vel, const VoiceParams& p)
@@ -388,7 +432,8 @@ private:
     std::array<bool, 128> sustained {};
     NoteStack monoStack;
     double sampleRate = 44100.0;
-    float pitchBend = 0.0f, modWheel = 0.0f, lfoPhase = 0.0f, lastVel = 1.0f;
+    float pitchBend = 0.0f, modWheel = 0.0f, aftertouch = 0.0f, wheelSm = 0.0f, atSm = 0.0f;
+    float lfoPhase = 0.0f, lastVel = 1.0f;
     bool mono = false, sustain = false;
     juce::uint32 counter = 0;
 };

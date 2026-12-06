@@ -81,20 +81,26 @@ APVTS::ParameterLayout LumenProcessor::createLayout()
     l.add (fp ("res", "Resonance", 0.0f, 1.0f, 0.1f));
     l.add (fp ("fenv", "Filter Env", -1.0f, 1.0f, 0.3f));
     l.add (fp ("keyTrack", "Key Track", 0.0f, 1.0f, 0.3f));
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "ladder", 1 }, "Ladder 24 dB", false));
 
     l.add (fp ("aA", "Amp Attack",  0.001f, 5.0f, 0.005f, 0.5f, "s"));
     l.add (fp ("aD", "Amp Decay",   0.001f, 5.0f, 0.6f,   0.8f, "s"));
     l.add (fp ("aS", "Amp Sustain", 0.0f,   1.0f, 0.7f));
-    l.add (fp ("aR", "Amp Release", 0.001f, 6.0f, 0.5f,   0.8f, "s"));
+    l.add (fp ("aR", "Amp Release", 0.001f, 6.0f, 0.12f,  0.8f, "s"));
     l.add (fp ("fA", "Filter Attack",  0.001f, 5.0f, 0.005f, 0.5f, "s"));
     l.add (fp ("fD", "Filter Decay",   0.001f, 5.0f, 0.5f,   0.8f, "s"));
     l.add (fp ("fS", "Filter Sustain", 0.0f,   1.0f, 0.3f));
-    l.add (fp ("fR", "Filter Release", 0.001f, 6.0f, 0.5f,   0.8f, "s"));
+    l.add (fp ("fR", "Filter Release", 0.001f, 6.0f, 0.12f,  0.8f, "s"));
 
     l.add (fp ("lfoRate", "LFO Rate", 0.05f, 12.0f, 5.0f, 2.0f, "Hz"));
     l.add (fp ("lfoDelay", "LFO Delay", 0.0f, 3.0f, 0.0f, 0.6f, "s"));
     l.add (fp ("lfoCutoff", "LFO > Cutoff", 0.0f, 1.0f, 0.0f));
     l.add (fp ("lfoPitch", "LFO > Pitch", 0.0f, 1.0f, 0.0f));
+
+    l.add (fp ("velAmp", "Velocity", 0.0f, 1.0f, 0.65f));
+    l.add (fp ("wheelVib", "Mod Wheel > Vibrato", 0.0f, 1.0f, 0.6f));
+    l.add (fp ("wheelCutoff", "Mod Wheel > Cutoff", 0.0f, 1.0f, 0.0f));
+    l.add (fp ("atCutoff", "Aftertouch > Cutoff", 0.0f, 1.0f, 0.0f));
 
     l.add (fp ("width", "Stereo Width", 0.0f, 1.0f, 0.4f));
     l.add (fp ("tremDepth", "Tremolo", 0.0f, 1.0f, 0.0f));
@@ -104,6 +110,8 @@ APVTS::ParameterLayout LumenProcessor::createLayout()
     l.add (fp ("delayMix", "Delay Mix", 0.0f, 1.0f, 0.0f));
     l.add (fp ("delayTime", "Delay Time", 20.0f, 1500.0f, 375.0f, 400.0f, "ms"));
     l.add (fp ("delayFb", "Delay Feedback", 0.0f, 0.9f, 0.35f));
+    l.add (fp ("delayLoCut", "Delay Low Cut", 20.0f, 2000.0f, 20.0f, 200.0f, "Hz"));
+    l.add (fp ("delayHiCut", "Delay High Cut", 1000.0f, 18000.0f, 18000.0f, 6000.0f, "Hz"));
     l.add (fp ("reverbMix", "Reverb Mix", 0.0f, 1.0f, 0.25f));
     l.add (fp ("reverbSize", "Reverb Size", 0.0f, 1.0f, 0.6f));
     l.add (fp ("master", "Master", -24.0f, 6.0f, -3.0f, -1.0f, "dB"));
@@ -151,6 +159,7 @@ void LumenProcessor::clearTails()
     delayBuffer.clear();
     work.clear();
     delayWrite = 0;
+    dlyLp[0] = dlyLp[1] = dlyHp[0] = dlyHp[1] = 0.0f;
 }
 
 lumen::VoiceParams LumenProcessor::readParams() const
@@ -178,6 +187,12 @@ lumen::VoiceParams LumenProcessor::readParams() const
     p.lfoCutoff = pv ("lfoCutoff");
     p.lfoPitch = pv ("lfoPitch");
     p.width = pv ("width");
+    p.ladder = pv ("ladder") > 0.5f;
+    p.velAmp = pv ("velAmp");
+    p.velToFilter = p.velAmp * (0.3f / 0.65f); // same response as before at the default setting
+    p.wheelVib = pv ("wheelVib");
+    p.wheelCutoff = pv ("wheelCutoff");
+    p.atCutoff = pv ("atCutoff");
     p.ampEnv  = { pv ("aA"), pv ("aD"), pv ("aS"), pv ("aR") };
     p.filtEnv = { pv ("fA"), pv ("fD"), pv ("fS"), pv ("fR") };
     return p;
@@ -186,7 +201,7 @@ lumen::VoiceParams LumenProcessor::readParams() const
 LumenProcessor::FxParams LumenProcessor::readFx() const
 {
     return { pv ("drive"), pv ("chorus"), pv ("tremDepth"), pv ("tremRate"), pv ("delayMix"),
-             pv ("delayTime"), pv ("delayFb"), pv ("reverbMix"), pv ("reverbSize"), pv ("master") };
+             pv ("delayTime"), pv ("delayFb"), pv ("delayLoCut"), pv ("delayHiCut"), pv ("reverbMix"), pv ("reverbSize"), pv ("master") };
 }
 
 void LumenProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -292,6 +307,10 @@ void LumenProcessor::processFx (float* l, float* r, int n, const FxParams& fx)
         const int len = delayBuffer.getNumSamples();
         auto* dl = delayBuffer.getWritePointer (0);
         auto* dr = delayBuffer.getWritePointer (1);
+        // one-pole filters in the feedback path; skipped at their defaults so older presets are unchanged
+        const bool useHi = fx.delayHiCut < 17900.0f, useLo = fx.delayLoCut > 21.0f;
+        const float hiA = 1.0f - std::exp (-lumen::kTwoPi * fx.delayHiCut / (float) sr);
+        const float loA = 1.0f - std::exp (-lumen::kTwoPi * fx.delayLoCut / (float) sr);
         for (int i = 0; i < n; ++i)
         {
             delayTimeSmoothed += (fx.delayTime - delayTimeSmoothed) * 0.0005f;
@@ -301,8 +320,18 @@ void LumenProcessor::processFx (float* l, float* r, int n, const FxParams& fx)
             const int i0 = juce::jlimit (0, len - 1, (int) readPos);
             const int i1 = (i0 + 1) % len;
             const float frac = readPos - (float) i0;
-            const float wl = dl[i0] + frac * (dl[i1] - dl[i0]);
-            const float wr = dr[i0] + frac * (dr[i1] - dr[i0]);
+            float wl = dl[i0] + frac * (dl[i1] - dl[i0]);
+            float wr = dr[i0] + frac * (dr[i1] - dr[i0]);
+            if (useHi) // darken each repeat
+            {
+                dlyLp[0] += hiA * (wl - dlyLp[0]); wl = dlyLp[0];
+                dlyLp[1] += hiA * (wr - dlyLp[1]); wr = dlyLp[1];
+            }
+            if (useLo) // thin out each repeat
+            {
+                dlyHp[0] += loA * (wl - dlyHp[0]); wl -= dlyHp[0];
+                dlyHp[1] += loA * (wr - dlyHp[1]); wr -= dlyHp[1];
+            }
             dl[delayWrite] = l[i] + wr * fx.delayFb;
             dr[delayWrite] = wl * fx.delayFb;
             delayWrite = (delayWrite + 1) % len;

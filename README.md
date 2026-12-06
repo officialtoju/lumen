@@ -8,12 +8,13 @@ Lumen is a polyphonic synth plugin for moody, late-night R&B production. It cove
 - Two band-limited oscillators (sine, triangle, saw, square). Osc B has its own level, octave (-2 to +2) and detune. There is also a sub oscillator.
 - **FM / Tine** layer for electric pianos and bells: a carrier/modulator pair with selectable ratio (0.5 to 14), index and decay, plus a separate "tine" for the bright attack of a tine EP. Harder playing gives a brighter sound, and high notes decay faster, like a real EP.
 - A clean resonant low-pass filter with envelope amount, key tracking and velocity response
-- Separate amp and filter ADSR envelopes
+- A 24 dB ladder filter mode (the **LADDER** switch on the filter panel)
+- Separate amp and filter ADSR envelopes. Default releases are short so notes stop soon after you let go.
 - An LFO with a **Delay** fade-in for natural vibrato on leads. The mod wheel also adds vibrato.
 - Motion: stereo voice spread (**Width**), stereo **Tremolo**/auto-pan, and chorus
-- Effects: drive, ping-pong delay, reverb, and a master level with a transparent soft clipper
-- 29 factory presets in Keys, Bells, Pads, Leads, Bass and Plucks. DAWs also see them as host programs.
-- Sustain pedal, pitch bend (±2 semitones) and mod wheel
+- Effects: drive, ping-pong delay with low/high cut on the repeats, reverb, and a master level with a transparent soft clipper
+- 30 factory presets in Keys, Bells, Pads, Leads, Bass and Plucks. DAWs also see them as host programs.
+- Sustain pedal, pitch bend (±2 semitones), mod wheel and aftertouch. The **Performance** panel sets velocity response and how much the mod wheel and aftertouch move vibrato and the filter.
 - A resizable window, from 80% to 150% of the default size
 
 ## Formats and DAWs
