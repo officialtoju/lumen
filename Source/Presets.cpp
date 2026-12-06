@@ -154,7 +154,7 @@ const std::vector<Preset>& getFactoryPresets()
             {"velAmp",0},{"wheelVib",0},{"wheelCutoff",0.81f},{"atCutoff",0.47f},
             {"width",0},{"drive",0.3f},{"chorus",0},
             {"delayMix",0.57f},{"delayTime",500},{"delayFb",0.71f},{"delayLoCut",195},{"delayHiCut",7100},
-            {"reverbMix",0} } },
+            {"reverbMix",0},{"master",-6} } },
 
         { "Sine Lead", "Leads", {
             {"oscAWave",0},{"oscALevel",1},{"oscBMix",0},{"mono",1},{"glide",0.05f},
