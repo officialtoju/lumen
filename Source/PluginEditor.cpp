@@ -380,10 +380,7 @@ void LumenView::paint (juce::Graphics& g)
 
     g.setColour (accent);
     g.setFont (lumenFont (27.0f, juce::Font::bold));
-    g.drawText ("LUMEN", 16, 5, 200, 30, juce::Justification::centredLeft);
-    g.setColour (caption);
-    g.setFont (lumenFont (11.5f));
-    g.drawText ("R&B  SYNTH", 18, 32, 200, 16, juce::Justification::centredLeft);
+    g.drawText ("LUMEN", 16, 0, 200, 54, juce::Justification::centredLeft);
 
     auto side = browserArea.toFloat();
     g.setColour (panel);
