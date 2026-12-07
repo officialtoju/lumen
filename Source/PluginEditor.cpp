@@ -303,7 +303,7 @@ LumenView::LumenView (LumenProcessor& p)
 
     motionPanel.addKnob (new Knob (s, "width", "Width"));
     motionPanel.addKnob (new Knob (s, "tremDepth", "Tremolo"));
-    motionPanel.addKnob (new Knob (s, "tremRate", "Trem Rate"));
+    motionPanel.addKnob (new Knob (s, "tremRate", "Rate"));
     motionPanel.addKnob (new Knob (s, "chorus", "Chorus"));
 
     performPanel.addKnob (new Knob (s, "velAmp", "Velocity"));
@@ -383,7 +383,7 @@ void LumenView::paint (juce::Graphics& g)
     g.drawText ("LUMEN", 16, 5, 200, 30, juce::Justification::centredLeft);
     g.setColour (caption);
     g.setFont (lumenFont (11.5f));
-    g.drawText ("R&B  KEYS  /  BELLS  /  PADS  /  LEADS  /  BASS", 18, 32, 320, 16, juce::Justification::centredLeft);
+    g.drawText ("R&B  SYNTH", 18, 32, 200, 16, juce::Justification::centredLeft);
 
     auto side = browserArea.toFloat();
     g.setColour (panel);
@@ -401,7 +401,7 @@ void LumenView::resized()
 {
     auto r = getLocalBounds();
     auto header = r.removeFromTop (54);
-    masterKnob->setBounds (header.removeFromRight (74).reduced (2, 1));
+    masterKnob->setBounds (header.removeFromRight (74).reduced (2, 3));
     sizeBox.setBounds (header.removeFromRight (90).withSizeKeepingCentre (84, 26));
 
     auto centre = header.withSizeKeepingCentre (360, 32);
@@ -526,12 +526,14 @@ LumenEditor::LumenEditor (LumenProcessor& p) : AudioProcessorEditor (p), proc (p
     addAndMakeVisible (view);
     view.onSizeChosen = [this] (float scale) { applyScale (scale); };
 
+    const float savedScale = proc.uiScale.load(); // read before the resize limits trigger a resize
     const float W = (float) LumenView::designWidth, H = (float) LumenView::designHeight;
     setResizable (true, true);
     setResizeLimits ((int) (W * minScale), (int) (H * minScale), (int) (W * maxScale), (int) (H * maxScale));
     if (auto* c = getConstrainer())
         c->setFixedAspectRatio ((double) W / (double) H);
-    applyScale (proc.uiScale.load());
+    ready = true;
+    applyScale (savedScale);
 }
 
 void LumenEditor::applyScale (float scale)
@@ -552,5 +554,5 @@ void LumenEditor::resized()
     const float scale = (float) getWidth() / (float) LumenView::designWidth;
     view.setBounds (0, 0, LumenView::designWidth, LumenView::designHeight);
     view.setTransform (juce::AffineTransform::scale (scale));
-    proc.uiScale = scale; // remembered with the project
+    if (ready) proc.uiScale = scale; // remembered with the project
 }
