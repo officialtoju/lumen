@@ -390,6 +390,7 @@ void LumenProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("preset", currentPreset, nullptr);
+    state.setProperty ("uiScale", uiScale.load(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -400,6 +401,7 @@ void LumenProcessor::setStateInformation (const void* data, int sizeInBytes)
         {
             auto tree = juce::ValueTree::fromXml (*xml);
             currentPreset = tree.getProperty ("preset", 0);
+            uiScale = (float) tree.getProperty ("uiScale", 0.78f);
             apvts.replaceState (tree);
             ++presetChangeCounter;
         }

@@ -26,7 +26,7 @@ public:
     Knob (juce::AudioProcessorValueTreeState& s, const juce::String& paramID, const juce::String& caption);
     void resized() override;
     void paint (juce::Graphics&) override;
-    void setCompact(); // no value box; value shows in a popup while dragging
+    void setCompact (juce::Component* popupParent); // no value box; value shows in a popup while dragging
 private:
     juce::Slider slider;
     juce::String caption;
@@ -62,17 +62,19 @@ private:
     juce::Component* titleComponent = nullptr;
 };
 
-class LumenEditor : public juce::AudioProcessorEditor,
-                    private juce::ListBoxModel,
-                    private juce::Timer
+// The whole interface, always laid out at its design size. LumenEditor scales it to the window.
+class LumenView : public juce::Component,
+                  private juce::ListBoxModel,
+                  private juce::Timer
 {
 public:
-    explicit LumenEditor (LumenProcessor&);
-    ~LumenEditor() override;
+    explicit LumenView (LumenProcessor&);
+    ~LumenView() override;
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    static constexpr int baseWidth = 1180, baseHeight = 760;
+    static constexpr int designWidth = 1000, designHeight = 640;
+    std::function<void (float)> onSizeChosen;
 
 private:
     // preset browser
@@ -102,9 +104,28 @@ private:
     juce::ToggleButton monoButton { "MONO" }, ladderButton { "LADDER" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoAtt, ladderAtt;
     std::unique_ptr<Knob> masterKnob;
+    juce::ComboBox sizeBox;
 
     juce::MidiKeyboardComponent keyboard;
     int lastPresetCounter = -1;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LumenView)
+};
+
+class LumenEditor : public juce::AudioProcessorEditor
+{
+public:
+    explicit LumenEditor (LumenProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    // Default is 78%: about 780 x 500, similar to AIR Xpand!2.
+    static constexpr float defaultScale = 0.78f, minScale = 0.6f, maxScale = 1.5f;
+
+private:
+    void applyScale (float scale);
+    LumenProcessor& proc;
+    LumenView view;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LumenEditor)
 };

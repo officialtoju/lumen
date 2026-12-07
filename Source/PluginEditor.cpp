@@ -147,10 +147,10 @@ Knob::Knob (juce::AudioProcessorValueTreeState& s, const juce::String& id, const
     addAndMakeVisible (slider);
 }
 
-void Knob::setCompact()
+void Knob::setCompact (juce::Component* popupParent)
 {
     slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    slider.setPopupDisplayEnabled (true, true, getTopLevelComponent());
+    slider.setPopupDisplayEnabled (true, true, popupParent);
 }
 
 void Knob::resized()
@@ -161,7 +161,7 @@ void Knob::resized()
 void Knob::paint (juce::Graphics& g)
 {
     g.setColour (colours::caption);
-    g.setFont (lumenFont (11.0f, juce::Font::bold));
+    g.setFont (lumenFont (12.0f, juce::Font::bold));
     g.drawText (caption.toUpperCase(), getLocalBounds().removeFromTop (16), juce::Justification::centred);
 }
 
@@ -185,7 +185,7 @@ void ChoiceBox::resized()
 void ChoiceBox::paint (juce::Graphics& g)
 {
     g.setColour (colours::caption);
-    g.setFont (lumenFont (10.5f, juce::Font::bold));
+    g.setFont (lumenFont (11.5f, juce::Font::bold));
     g.drawText (caption.toUpperCase(), getLocalBounds().removeFromTop (14), juce::Justification::centredLeft);
 }
 
@@ -199,21 +199,21 @@ void Panel::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r, 8.0f, 1.0f);
 
     g.setColour (colours::accent);
-    g.fillRoundedRectangle (12.0f, 13.0f, 3.0f, 12.0f, 1.5f);
+    g.fillRoundedRectangle (12.0f, 11.0f, 3.0f, 12.0f, 1.5f);
     g.setColour (colours::text);
-    g.setFont (lumenFont (12.0f, juce::Font::bold));
-    g.drawText (title, 22, 9, getWidth() - 100, 20, juce::Justification::centredLeft);
+    g.setFont (lumenFont (13.0f, juce::Font::bold));
+    g.drawText (title, 22, 7, getWidth() - 100, 20, juce::Justification::centredLeft);
 }
 
 void Panel::resized()
 {
     if (titleComponent != nullptr)
-        titleComponent->setBounds (getWidth() - 72, 8, 60, 22);
+        titleComponent->setBounds (getWidth() - 70, 6, 60, 20);
 
-    auto area = getLocalBounds().reduced (10).withTrimmedTop (24);
+    auto area = getLocalBounds().reduced (8).withTrimmedTop (22);
     if (! choices.isEmpty())
     {
-        auto col = area.removeFromLeft (100);
+        auto col = area.removeFromLeft (96);
         const int h = col.getHeight() / choices.size();
         for (auto* c : choices)
             c->setBounds (col.removeFromTop (h).reduced (0, 2));
@@ -226,8 +226,8 @@ void Panel::resized()
 }
 
 //==============================================================================
-LumenEditor::LumenEditor (LumenProcessor& p)
-    : AudioProcessorEditor (p), proc (p),
+LumenView::LumenView (LumenProcessor& p)
+    : proc (p),
       keyboard (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard)
 {
     setLookAndFeel (&lnf);
@@ -247,7 +247,7 @@ LumenEditor::LumenEditor (LumenProcessor& p)
         addAndMakeVisible (b);
     }
     presetList.setModel (this);
-    presetList.setRowHeight (26);
+    presetList.setRowHeight (24);
     presetList.setOutlineThickness (0);
     addAndMakeVisible (presetList);
 
@@ -324,7 +324,7 @@ LumenEditor::LumenEditor (LumenProcessor& p)
         addAndMakeVisible (panel);
 
     masterKnob = std::make_unique<Knob> (s, "master", "Master");
-    masterKnob->setCompact();
+    masterKnob->setCompact (this);
     addAndMakeVisible (*masterKnob);
 
     keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colours::white);
@@ -342,38 +342,48 @@ LumenEditor::LumenEditor (LumenProcessor& p)
     rebuildPresetList();
     sendLookAndFeelChange(); // make every child pick up the Lumen theme
 
-    setResizable (true, true);
-    setResizeLimits (baseWidth * 8 / 10, baseHeight * 8 / 10, baseWidth * 3 / 2, baseHeight * 3 / 2);
-    if (auto* c = getConstrainer())
-        c->setFixedAspectRatio ((double) baseWidth / (double) baseHeight);
-    setSize (baseWidth, baseHeight);
+    sizeBox.addItem ("Small", 1);
+    sizeBox.addItem ("Medium", 2);
+    sizeBox.addItem ("Large", 3);
+    sizeBox.setTextWhenNothingSelected ("Size");
+    sizeBox.setTooltip ("Window size");
+    sizeBox.onChange = [this]
+    {
+        static constexpr float scales[] { 0.78f, 1.0f, 1.25f };
+        const int id = sizeBox.getSelectedId();
+        if (id > 0 && onSizeChosen) onSizeChosen (scales[id - 1]);
+        sizeBox.setSelectedId (0, juce::dontSendNotification); // keep showing "Size"
+    };
+    addAndMakeVisible (sizeBox);
+
+    setSize (designWidth, designHeight);
     timerCallback(); // show the current preset name immediately
     startTimerHz (15);
 }
 
-LumenEditor::~LumenEditor()
+LumenView::~LumenView()
 {
     presetList.setModel (nullptr);
     setLookAndFeel (nullptr);
 }
 
-void LumenEditor::paint (juce::Graphics& g)
+void LumenView::paint (juce::Graphics& g)
 {
     using namespace colours;
     g.fillAll (bg);
 
-    auto header = getLocalBounds().removeFromTop (64).toFloat();
+    auto header = getLocalBounds().removeFromTop (54).toFloat();
     g.setColour (panel); // white header bar
     g.fillRect (header);
     g.setColour (outline);
-    g.drawHorizontalLine (64, 0.0f, (float) getWidth());
+    g.drawHorizontalLine (54, 0.0f, (float) getWidth());
 
     g.setColour (accent);
-    g.setFont (lumenFont (28.0f, juce::Font::bold));
-    g.drawText ("LUMEN", 22, 10, 200, 32, juce::Justification::centredLeft);
+    g.setFont (lumenFont (27.0f, juce::Font::bold));
+    g.drawText ("LUMEN", 16, 5, 200, 30, juce::Justification::centredLeft);
     g.setColour (caption);
-    g.setFont (lumenFont (11.0f));
-    g.drawText ("R&B  KEYS  /  BELLS  /  PADS  /  LEADS  /  BASS", 24, 38, 340, 16, juce::Justification::centredLeft);
+    g.setFont (lumenFont (11.5f));
+    g.drawText ("R&B  KEYS  /  BELLS  /  PADS  /  LEADS  /  BASS", 18, 32, 320, 16, juce::Justification::centredLeft);
 
     auto side = browserArea.toFloat();
     g.setColour (panel);
@@ -381,43 +391,44 @@ void LumenEditor::paint (juce::Graphics& g)
     g.setColour (outline);
     g.drawRoundedRectangle (side.reduced (0.5f), 8.0f, 1.0f);
     g.setColour (accent);
-    g.fillRoundedRectangle (side.getX() + 12.0f, side.getY() + 13.0f, 3.0f, 12.0f, 1.5f);
+    g.fillRoundedRectangle (side.getX() + 12.0f, side.getY() + 11.0f, 3.0f, 12.0f, 1.5f);
     g.setColour (text);
-    g.setFont (lumenFont (12.0f, juce::Font::bold));
-    g.drawText ("BROWSER", (int) side.getX() + 22, (int) side.getY() + 9, 150, 20, juce::Justification::centredLeft);
+    g.setFont (lumenFont (13.0f, juce::Font::bold));
+    g.drawText ("BROWSER", (int) side.getX() + 22, (int) side.getY() + 7, 150, 20, juce::Justification::centredLeft);
 }
 
-void LumenEditor::resized()
+void LumenView::resized()
 {
     auto r = getLocalBounds();
-    auto header = r.removeFromTop (64);
-    masterKnob->setBounds (header.removeFromRight (90).reduced (4, 2));
+    auto header = r.removeFromTop (54);
+    masterKnob->setBounds (header.removeFromRight (74).reduced (2, 1));
+    sizeBox.setBounds (header.removeFromRight (90).withSizeKeepingCentre (84, 26));
 
-    auto centre = header.withSizeKeepingCentre (400, 34);
-    prevButton.setBounds (centre.removeFromLeft (34));
-    nextButton.setBounds (centre.removeFromRight (34));
+    auto centre = header.withSizeKeepingCentre (360, 32);
+    prevButton.setBounds (centre.removeFromLeft (32));
+    nextButton.setBounds (centre.removeFromRight (32));
     presetName.setBounds (centre.reduced (6, 0));
 
-    keyboard.setBounds (r.removeFromBottom (100).reduced (12, 8));
-    keyboard.setKeyWidth (22.0f * (float) getWidth() / (float) baseWidth);
+    keyboard.setBounds (r.removeFromBottom (72).reduced (10, 6));
+    keyboard.setKeyWidth (19.0f);
 
-    r.removeFromTop (12);
-    r = r.reduced (12, 0);
+    r.removeFromTop (8);
+    r = r.reduced (10, 0);
 
     // browser
-    browserArea = r.removeFromLeft (220);
-    auto side = browserArea.reduced (10).withTrimmedTop (30);
+    browserArea = r.removeFromLeft (196);
+    auto side = browserArea.reduced (8).withTrimmedTop (26);
     const int cols = 3;
     const int rows = (categoryButtons.size() + cols - 1) / cols;
-    auto cats = side.removeFromTop (rows * 29);
+    auto cats = side.removeFromTop (rows * 27);
     const int bw = cats.getWidth() / cols;
     for (int i = 0; i < categoryButtons.size(); ++i)
-        categoryButtons[i]->setBounds (cats.getX() + (i % cols) * bw, cats.getY() + (i / cols) * 29, bw - 4, 25);
-    side.removeFromTop (6);
+        categoryButtons[i]->setBounds (cats.getX() + (i % cols) * bw, cats.getY() + (i / cols) * 27, bw - 3, 24);
+    side.removeFromTop (4);
     presetList.setBounds (side);
 
-    r.removeFromLeft (10);
-    const int gap = 10;
+    r.removeFromLeft (8);
+    const int gap = 8;
     const int rowH = (r.getHeight() - 3 * gap) / 4;
 
     auto row1 = r.removeFromTop (rowH);
@@ -447,7 +458,7 @@ void LumenEditor::resized()
     repaint();
 }
 
-void LumenEditor::rebuildPresetList()
+void LumenView::rebuildPresetList()
 {
     visiblePresets.clear();
     const auto& ps = lumen::getFactoryPresets();
@@ -459,7 +470,7 @@ void LumenEditor::rebuildPresetList()
     presetList.repaint();
 }
 
-void LumenEditor::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
+void LumenView::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
 {
     if (! juce::isPositiveAndBelow (row, visiblePresets.size())) return;
     const auto& preset = lumen::getFactoryPresets()[(size_t) visiblePresets[row]];
@@ -472,26 +483,26 @@ void LumenEditor::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bo
         g.fillRoundedRectangle (r.getX(), r.getY() + 5, 3.0f, r.getHeight() - 10, 1.5f);
     }
     g.setColour (selected ? colours::text : colours::text.withAlpha (0.8f));
-    g.setFont (lumenFont (13.0f));
-    g.drawText (preset.name, 12, 0, w - 70, h, juce::Justification::centredLeft);
+    g.setFont (lumenFont (14.0f));
+    g.drawText (preset.name, 12, 0, w - 58, h, juce::Justification::centredLeft);
     g.setColour (colours::textDim);
     g.setFont (lumenFont (10.0f));
-    g.drawText (preset.category.toUpperCase(), w - 60, 0, 54, h, juce::Justification::centredRight);
+    g.drawText (preset.category.toUpperCase(), w - 50, 0, 46, h, juce::Justification::centredRight);
 }
 
-void LumenEditor::listBoxItemClicked (int row, const juce::MouseEvent&)
+void LumenView::listBoxItemClicked (int row, const juce::MouseEvent&)
 {
     if (juce::isPositiveAndBelow (row, visiblePresets.size()))
         selectPreset (visiblePresets[row]);
 }
 
-void LumenEditor::selectPreset (int index)
+void LumenView::selectPreset (int index)
 {
     proc.setCurrentProgram (index);
     proc.updateHostDisplay (juce::AudioProcessor::ChangeDetails().withProgramChanged (true));
 }
 
-void LumenEditor::stepPreset (int delta)
+void LumenView::stepPreset (int delta)
 {
     if (visiblePresets.isEmpty()) return;
     int pos = visiblePresets.indexOf (proc.getCurrentProgram());
@@ -499,7 +510,7 @@ void LumenEditor::stepPreset (int delta)
     selectPreset (visiblePresets[pos]);
 }
 
-void LumenEditor::timerCallback()
+void LumenView::timerCallback()
 {
     const int c = proc.presetChangeCounter.load();
     if (c == lastPresetCounter) return;
@@ -507,4 +518,39 @@ void LumenEditor::timerCallback()
     presetName.setText (proc.getProgramName (proc.getCurrentProgram()), juce::dontSendNotification);
     presetList.selectRow (visiblePresets.indexOf (proc.getCurrentProgram()), true, true);
     presetList.repaint();
+}
+
+//==============================================================================
+LumenEditor::LumenEditor (LumenProcessor& p) : AudioProcessorEditor (p), proc (p), view (p)
+{
+    addAndMakeVisible (view);
+    view.onSizeChosen = [this] (float scale) { applyScale (scale); };
+
+    const float W = (float) LumenView::designWidth, H = (float) LumenView::designHeight;
+    setResizable (true, true);
+    setResizeLimits ((int) (W * minScale), (int) (H * minScale), (int) (W * maxScale), (int) (H * maxScale));
+    if (auto* c = getConstrainer())
+        c->setFixedAspectRatio ((double) W / (double) H);
+    applyScale (proc.uiScale.load());
+}
+
+void LumenEditor::applyScale (float scale)
+{
+    scale = juce::jlimit (minScale, maxScale, scale);
+    setSize (juce::roundToInt ((float) LumenView::designWidth * scale),
+             juce::roundToInt ((float) LumenView::designHeight * scale));
+}
+
+void LumenEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (colours::bg);
+}
+
+void LumenEditor::resized()
+{
+    // lay the view out at its design size, then draw it scaled to fit the window
+    const float scale = (float) getWidth() / (float) LumenView::designWidth;
+    view.setBounds (0, 0, LumenView::designWidth, LumenView::designHeight);
+    view.setTransform (juce::AffineTransform::scale (scale));
+    proc.uiScale = scale; // remembered with the project
 }

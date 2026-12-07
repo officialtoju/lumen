@@ -42,6 +42,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     juce::MidiKeyboardState keyboardState;
     std::atomic<int> presetChangeCounter { 0 };
+    std::atomic<float> uiScale { 0.78f }; // editor size, saved with the project
 
 private:
     struct FxParams
