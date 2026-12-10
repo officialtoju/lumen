@@ -1,26 +1,38 @@
 #include "PluginEditor.h"
 
-namespace colours
+namespace
 {
-// White / grey / blue theme
-const juce::Colour bg       { 0xffeef1f6 }; // light grey window
-const juce::Colour panel    { 0xffffffff }; // white panels
-const juce::Colour panelHi  { 0xfff3f5f9 }; // grey fields (drop-downs, buttons)
-const juce::Colour outline  { 0xffd5dbe5 }; // grey borders and knob tracks
-const juce::Colour text     { 0xff1d4ed8 }; // blue lettering
-const juce::Colour caption  { 0xff3b6fe6 }; // lighter blue for knob captions
-const juce::Colour textDim  { 0xff8792a6 }; // grey for secondary text
-const juce::Colour accent   { 0xff2563eb }; // blue
-const juce::Colour accent2  { 0xff93c5fd }; // light blue (arc gradient start)
-const juce::Colour onAccent { 0xffffffff }; // text on blue
-const juce::Colour knobTop  { 0xffffffff };
-const juce::Colour knobBot  { 0xffdde3ec };
+struct Palette
+{
+    juce::uint32 bg, panel, panelHi, outline, text, caption, textDim, accent, accent2, onAccent, knobTop, knobBot, shadow;
+};
+
+// Light: white / grey / blue, blue lettering.
+constexpr Palette lightPalette { 0xffeef1f6, 0xffffffff, 0xfff3f5f9, 0xffd5dbe5, 0xff1d4ed8, 0xff3b6fe6, 0xff8792a6,
+                                 0xff2563eb, 0xff93c5fd, 0xffffffff, 0xffffffff, 0xffdde3ec, 0x1a1e293b };
+// Dark: deep navy-charcoal panels, soft blue lettering.
+constexpr Palette darkPalette  { 0xff0d1017, 0xff161b25, 0xff202736, 0xff2b3446, 0xff9dbfff, 0xff6f9cf0, 0xff7b879c,
+                                 0xff4f8cff, 0xff23418f, 0xffffffff, 0xff303a4f, 0xff181e2b, 0x66000000 };
 }
 
 //==============================================================================
-LumenLookAndFeel::LumenLookAndFeel()
+LumenLookAndFeel::LumenLookAndFeel() { setSkin (false); }
+
+void LumenLookAndFeel::setSkin (bool dark)
 {
-    using namespace colours;
+    const auto& c = dark ? darkPalette : lightPalette;
+    const juce::Colour bg (c.bg), panel (c.panel), panelHi (c.panelHi), outline (c.outline), text (c.text),
+                       accent (c.accent), accent2 (c.accent2), onAccent (c.onAccent);
+
+    setColour (skin::bg, bg);               setColour (skin::panel, panel);
+    setColour (skin::panelHi, panelHi);     setColour (skin::outline, outline);
+    setColour (skin::text, text);           setColour (skin::caption, juce::Colour (c.caption));
+    setColour (skin::textDim, juce::Colour (c.textDim));
+    setColour (skin::accent, accent);       setColour (skin::accent2, accent2);
+    setColour (skin::onAccent, onAccent);   setColour (skin::knobTop, juce::Colour (c.knobTop));
+    setColour (skin::knobBot, juce::Colour (c.knobBot));
+    setColour (skin::shadow, juce::Colour (c.shadow));
+
     setColour (juce::ResizableWindow::backgroundColourId, bg);
     setColour (juce::ComboBox::backgroundColourId, panelHi);
     setColour (juce::ComboBox::textColourId, text);
@@ -48,7 +60,12 @@ LumenLookAndFeel::LumenLookAndFeel()
 void LumenLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos,
                                          float startAngle, float endAngle, juce::Slider& s)
 {
-    using namespace colours;
+    const auto bg = findColour (skin::bg); juce::ignoreUnused (bg);
+    const auto panelHi = findColour (skin::panelHi), outline = findColour (skin::outline),
+               text = findColour (skin::text), accent = findColour (skin::accent),
+               accent2 = findColour (skin::accent2), onAccent = findColour (skin::onAccent),
+               knobTop = findColour (skin::knobTop), knobBot = findColour (skin::knobBot);
+    juce::ignoreUnused (panelHi, outline, text, accent, accent2, onAccent, knobTop, knobBot);
     const auto bounds = juce::Rectangle<int> (x, y, w, h).toFloat().reduced (4.0f);
     const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
     const auto c = bounds.getCentre();
@@ -71,7 +88,7 @@ void LumenLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w,
 
     const float bodyR = radius - track * 3.2f;
     // soft drop shadow, then a light grey knob body
-    g.setColour (juce::Colour (0xff1e293b).withAlpha (0.10f));
+    g.setColour (findColour (skin::shadow));
     g.fillEllipse (c.x - bodyR, c.y - bodyR + 2.0f, bodyR * 2.0f, bodyR * 2.0f);
     g.setGradientFill (juce::ColourGradient (knobTop, c.x, c.y - bodyR, knobBot, c.x, c.y + bodyR, false));
     g.fillEllipse (c.x - bodyR, c.y - bodyR, bodyR * 2.0f, bodyR * 2.0f);
@@ -86,7 +103,12 @@ void LumenLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w,
 
 void LumenLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& box)
 {
-    using namespace colours;
+    const auto bg = findColour (skin::bg); juce::ignoreUnused (bg);
+    const auto panelHi = findColour (skin::panelHi), outline = findColour (skin::outline),
+               text = findColour (skin::text), accent = findColour (skin::accent),
+               accent2 = findColour (skin::accent2), onAccent = findColour (skin::onAccent),
+               knobTop = findColour (skin::knobTop), knobBot = findColour (skin::knobBot);
+    juce::ignoreUnused (panelHi, outline, text, accent, accent2, onAccent, knobTop, knobBot);
     auto r = juce::Rectangle<int> (0, 0, w, h).toFloat().reduced (0.5f);
     g.setColour (box.findColour (juce::ComboBox::backgroundColourId));
     g.fillRoundedRectangle (r, 5.0f);
@@ -101,7 +123,12 @@ void LumenLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, int,
 
 void LumenLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool highlighted, bool)
 {
-    using namespace colours;
+    const auto bg = findColour (skin::bg); juce::ignoreUnused (bg);
+    const auto panelHi = findColour (skin::panelHi), outline = findColour (skin::outline),
+               text = findColour (skin::text), accent = findColour (skin::accent),
+               accent2 = findColour (skin::accent2), onAccent = findColour (skin::onAccent),
+               knobTop = findColour (skin::knobTop), knobBot = findColour (skin::knobBot);
+    juce::ignoreUnused (panelHi, outline, text, accent, accent2, onAccent, knobTop, knobBot);
     auto r = b.getLocalBounds().toFloat().reduced (1.0f);
     const bool on = b.getToggleState();
     g.setColour (on ? accent : panelHi.darker (highlighted ? 0.04f : 0.0f));
@@ -118,13 +145,13 @@ void LumenLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b,
 {
     auto r = b.getLocalBounds().toFloat().reduced (1.0f);
     const bool on = b.getToggleState();
-    auto c = on ? colours::accent : base;
+    auto c = on ? findColour (skin::accent) : base;
     if (highlighted || down) c = on ? c.brighter (0.1f) : c.darker (0.05f);
     g.setColour (c);
     g.fillRoundedRectangle (r, 5.0f);
     if (! on)
     {
-        g.setColour (colours::outline);
+        g.setColour (findColour (skin::outline));
         g.drawRoundedRectangle (r, 5.0f, 1.0f);
     }
 }
@@ -138,13 +165,16 @@ Knob::Knob (juce::AudioProcessorValueTreeState& s, const juce::String& id, const
     slider.setRotaryParameters (juce::degreesToRadians (225.0f), juce::degreesToRadians (495.0f), true);
     auto* param = s.getParameter (id);
     slider.setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
-    // Set on the slider itself: the value box is created before the knob joins the editor,
-    // so it would otherwise pick up the default (dark theme) colours.
-    slider.setColour (juce::Slider::textBoxTextColourId, colours::text);
+    addAndMakeVisible (slider);
+}
+
+void Knob::lookAndFeelChanged()
+{
+    // the value box takes its colours from the slider itself, so refresh them when the skin changes
+    slider.setColour (juce::Slider::textBoxTextColourId, findColour (skin::text));
     slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
-    slider.setColour (juce::Slider::textBoxHighlightColourId, colours::accent2);
-    addAndMakeVisible (slider);
+    slider.setColour (juce::Slider::textBoxHighlightColourId, findColour (skin::accent2));
 }
 
 void Knob::setCompact (juce::Component* popupParent)
@@ -160,7 +190,7 @@ void Knob::resized()
 
 void Knob::paint (juce::Graphics& g)
 {
-    g.setColour (colours::caption);
+    g.setColour (findColour (skin::caption));
     g.setFont (lumenFont (12.0f, juce::Font::bold));
     g.drawText (caption.toUpperCase(), getLocalBounds().removeFromTop (16), juce::Justification::centred);
 }
@@ -184,7 +214,7 @@ void ChoiceBox::resized()
 
 void ChoiceBox::paint (juce::Graphics& g)
 {
-    g.setColour (colours::caption);
+    g.setColour (findColour (skin::caption));
     g.setFont (lumenFont (11.5f, juce::Font::bold));
     g.drawText (caption.toUpperCase(), getLocalBounds().removeFromTop (14), juce::Justification::centredLeft);
 }
@@ -193,14 +223,14 @@ void ChoiceBox::paint (juce::Graphics& g)
 void Panel::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (colours::panel);
+    g.setColour (findColour (skin::panel));
     g.fillRoundedRectangle (r, 8.0f);
-    g.setColour (colours::outline);
+    g.setColour (findColour (skin::outline));
     g.drawRoundedRectangle (r, 8.0f, 1.0f);
 
-    g.setColour (colours::accent);
+    g.setColour (findColour (skin::accent));
     g.fillRoundedRectangle (12.0f, 11.0f, 3.0f, 12.0f, 1.5f);
-    g.setColour (colours::text);
+    g.setColour (findColour (skin::text));
     g.setFont (lumenFont (13.0f, juce::Font::bold));
     g.drawText (title, 22, 7, getWidth() - 100, 20, juce::Justification::centredLeft);
 }
@@ -253,7 +283,6 @@ LumenView::LumenView (LumenProcessor& p)
 
     presetName.setJustificationType (juce::Justification::centred);
     presetName.setFont (lumenFont (15.0f, juce::Font::bold));
-    presetName.setColour (juce::Label::backgroundColourId, colours::panelHi);
     addAndMakeVisible (presetName);
     prevButton.onClick = [this] { stepPreset (-1); };
     nextButton.onClick = [this] { stepPreset (1); };
@@ -327,20 +356,17 @@ LumenView::LumenView (LumenProcessor& p)
     masterKnob->setCompact (this);
     addAndMakeVisible (*masterKnob);
 
-    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colours::white);
-    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, juce::Colour (0xff5b6577)); // slate grey
-    keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, colours::outline);
-    keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, colours::accent.withAlpha (0.85f));
-    keyboard.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, colours::accent2.withAlpha (0.45f));
-    keyboard.setColour (juce::MidiKeyboardComponent::textLabelColourId, colours::textDim);
-    keyboard.setColour (juce::MidiKeyboardComponent::shadowColourId, juce::Colours::transparentBlack);
-    keyboard.setColour (juce::MidiKeyboardComponent::upDownButtonBackgroundColourId, colours::panel);
-    keyboard.setColour (juce::MidiKeyboardComponent::upDownButtonArrowColourId, colours::accent);
     keyboard.setLowestVisibleKey (36);
     addAndMakeVisible (keyboard);
 
     rebuildPresetList();
-    sendLookAndFeelChange(); // make every child pick up the Lumen theme
+
+    skinButton.setTooltip ("Switch between the light and dark skin");
+    skinButton.onClick = [this] { setDark (skinButton.getToggleState(), true); };
+    addAndMakeVisible (skinButton);
+    dark = proc.darkSkin.load();
+    skinButton.setToggleState (dark, juce::dontSendNotification);
+    applySkin(); // colours the keyboard, preset name and every child
 
     sizeBox.addItem ("Small", 1);
     sizeBox.addItem ("Medium", 2);
@@ -367,9 +393,36 @@ LumenView::~LumenView()
     setLookAndFeel (nullptr);
 }
 
+void LumenView::setDark (bool shouldBeDark, bool remember)
+{
+    dark = shouldBeDark;
+    proc.darkSkin = dark;
+    if (remember) LumenProcessor::saveDefaultSkin (dark); // new Lumen instances open with this skin
+    skinButton.setToggleState (dark, juce::dontSendNotification);
+    applySkin();
+}
+
+void LumenView::applySkin()
+{
+    lnf.setSkin (dark);
+    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, dark ? juce::Colour (0xffe6ebf4) : juce::Colours::white);
+    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, dark ? juce::Colour (0xff2a3142) : juce::Colour (0xff5b6577));
+    keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, findColour (skin::outline));
+    keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, findColour (skin::accent).withAlpha (0.85f));
+    keyboard.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, findColour (skin::accent2).withAlpha (0.45f));
+    keyboard.setColour (juce::MidiKeyboardComponent::textLabelColourId, findColour (skin::textDim));
+    keyboard.setColour (juce::MidiKeyboardComponent::shadowColourId, juce::Colours::transparentBlack);
+    keyboard.setColour (juce::MidiKeyboardComponent::upDownButtonBackgroundColourId, findColour (skin::panel));
+    keyboard.setColour (juce::MidiKeyboardComponent::upDownButtonArrowColourId, findColour (skin::accent));
+    presetName.setColour (juce::Label::backgroundColourId, findColour (skin::panelHi));
+    sendLookAndFeelChange(); // every child re-reads the skin colours
+    repaint();
+}
+
 void LumenView::paint (juce::Graphics& g)
 {
-    using namespace colours;
+    const auto bg = findColour (skin::bg), panel = findColour (skin::panel), outline = findColour (skin::outline),
+               accent = findColour (skin::accent), text = findColour (skin::text);
     g.fillAll (bg);
 
     auto header = getLocalBounds().removeFromTop (54).toFloat();
@@ -400,6 +453,7 @@ void LumenView::resized()
     auto header = r.removeFromTop (54);
     masterKnob->setBounds (header.removeFromRight (74).reduced (2, 3));
     sizeBox.setBounds (header.removeFromRight (90).withSizeKeepingCentre (84, 26));
+    skinButton.setBounds (header.removeFromRight (62).withSizeKeepingCentre (56, 26));
 
     auto centre = header.withSizeKeepingCentre (360, 32);
     prevButton.setBounds (centre.removeFromLeft (32));
@@ -474,15 +528,15 @@ void LumenView::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool
     auto r = juce::Rectangle<int> (0, 0, w, h).reduced (0, 2).toFloat();
     if (selected)
     {
-        g.setColour (colours::accent.withAlpha (0.16f));
+        g.setColour (findColour (skin::accent).withAlpha (0.16f));
         g.fillRoundedRectangle (r, 5.0f);
-        g.setColour (colours::accent);
+        g.setColour (findColour (skin::accent));
         g.fillRoundedRectangle (r.getX(), r.getY() + 5, 3.0f, r.getHeight() - 10, 1.5f);
     }
-    g.setColour (selected ? colours::text : colours::text.withAlpha (0.8f));
+    g.setColour (selected ? findColour (skin::text) : findColour (skin::text).withAlpha (0.8f));
     g.setFont (lumenFont (14.0f));
     g.drawText (preset.name, 12, 0, w - 58, h, juce::Justification::centredLeft);
-    g.setColour (colours::textDim);
+    g.setColour (findColour (skin::textDim));
     g.setFont (lumenFont (10.0f));
     g.drawText (preset.category.toUpperCase(), w - 50, 0, 46, h, juce::Justification::centredRight);
 }
@@ -542,7 +596,7 @@ void LumenEditor::applyScale (float scale)
 
 void LumenEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (colours::bg);
+    g.fillAll (view.findColour (skin::bg));
 }
 
 void LumenEditor::resized()

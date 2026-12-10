@@ -55,7 +55,31 @@ LumenProcessor::LumenProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "LUMEN", createLayout())
 {
+    darkSkin = loadDefaultSkin();
     setCurrentProgram (0);
+}
+
+static juce::PropertiesFile::Options skinSettingsOptions()
+{
+    juce::PropertiesFile::Options o;
+    o.applicationName = "Lumen";
+    o.filenameSuffix = ".settings";
+    o.folderName = "Lumen Audio";
+    o.osxLibrarySubFolder = "Application Support";
+    return o;
+}
+
+bool LumenProcessor::loadDefaultSkin()
+{
+    juce::PropertiesFile props (skinSettingsOptions());
+    return props.getBoolValue ("darkSkin", false);
+}
+
+void LumenProcessor::saveDefaultSkin (bool dark)
+{
+    juce::PropertiesFile props (skinSettingsOptions());
+    props.setValue ("darkSkin", dark);
+    props.saveIfNeeded();
 }
 
 APVTS::ParameterLayout LumenProcessor::createLayout()
@@ -391,6 +415,7 @@ void LumenProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto state = apvts.copyState();
     state.setProperty ("preset", currentPreset, nullptr);
     state.setProperty ("uiScale", uiScale.load(), nullptr);
+    state.setProperty ("darkSkin", darkSkin.load(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -402,6 +427,7 @@ void LumenProcessor::setStateInformation (const void* data, int sizeInBytes)
             auto tree = juce::ValueTree::fromXml (*xml);
             currentPreset = tree.getProperty ("preset", 0);
             uiScale = (float) tree.getProperty ("uiScale", 0.78f);
+            darkSkin = (bool) tree.getProperty ("darkSkin", darkSkin.load());
             apvts.replaceState (tree);
             ++presetChangeCounter;
         }

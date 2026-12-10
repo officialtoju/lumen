@@ -143,15 +143,19 @@ int main (int argc, char** argv)
         shotProc.setPlayConfigDetails (0, 2, sr, announced);
         shotProc.prepareToPlay (sr, announced);
         shotProc.setCurrentProgram (0);
-        std::unique_ptr<juce::AudioProcessorEditor> editor (shotProc.createEditor());
-        const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 2.0f);
-        auto shot = outDir.getChildFile ("lumen-ui.png");
-        shot.deleteFile();
-        juce::FileOutputStream os (shot);
-        juce::PNGImageFormat png;
-        const bool ok = os.openedOk() && png.writeImageToStream (image, os);
-        std::printf ("UI screenshot %dx%d: %s\n", image.getWidth(), image.getHeight(), ok ? "OK" : "FAIL");
-        if (! ok) ++failures;
+        for (const bool dark : { false, true })
+        {
+            shotProc.darkSkin = dark;
+            std::unique_ptr<juce::AudioProcessorEditor> editor (shotProc.createEditor());
+            const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 2.0f);
+            auto shot = outDir.getChildFile (dark ? "lumen-ui-dark.png" : "lumen-ui.png");
+            shot.deleteFile();
+            juce::FileOutputStream os (shot);
+            juce::PNGImageFormat png;
+            const bool ok = os.openedOk() && png.writeImageToStream (image, os);
+            std::printf ("UI screenshot (%s) %dx%d: %s\n", dark ? "dark" : "light", image.getWidth(), image.getHeight(), ok ? "OK" : "FAIL");
+            if (! ok) ++failures;
+        }
     }
 
     std::printf ("%s (%d failure%s)\n", failures == 0 ? "ALL CHECKS PASSED" : "CHECKS FAILED",

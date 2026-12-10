@@ -43,6 +43,9 @@ public:
     juce::MidiKeyboardState keyboardState;
     std::atomic<int> presetChangeCounter { 0 };
     std::atomic<float> uiScale { 0.78f }; // editor size, saved with the project
+    std::atomic<bool> darkSkin { false }; // saved with the project
+    static bool loadDefaultSkin();         // last skin the user picked (any project)
+    static void saveDefaultSkin (bool dark);
 
 private:
     struct FxParams

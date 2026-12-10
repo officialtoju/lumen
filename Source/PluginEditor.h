@@ -6,10 +6,22 @@ inline juce::Font lumenFont (float height, int style = juce::Font::plain)
     return juce::Font (juce::FontOptions (height, style));
 }
 
+// Colour IDs for the two skins. Components look these up with findColour(), so every plugin
+// instance has its own skin (two Lumens in one project can differ).
+namespace skin
+{
+enum ColourIds
+{
+    bg = 0x2a00001, panel, panelHi, outline, text, caption, textDim,
+    accent, accent2, onAccent, knobTop, knobBot, shadow
+};
+}
+
 class LumenLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     LumenLookAndFeel();
+    void setSkin (bool dark); // false = white/grey/blue, true = dark
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos,
                            float startAngle, float endAngle, juce::Slider&) override;
     void drawComboBox (juce::Graphics&, int w, int h, bool down, int, int, int, int, juce::ComboBox&) override;
@@ -27,6 +39,7 @@ public:
     void resized() override;
     void paint (juce::Graphics&) override;
     void setCompact (juce::Component* popupParent); // no value box; value shows in a popup while dragging
+    void lookAndFeelChanged() override;
 private:
     juce::Slider slider;
     juce::String caption;
@@ -75,6 +88,7 @@ public:
 
     static constexpr int designWidth = 1000, designHeight = 640;
     std::function<void (float)> onSizeChosen;
+    void setDarkExternal (bool shouldBeDark) { setDark (shouldBeDark, false); }
 
 private:
     // preset browser
@@ -105,9 +119,13 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoAtt, ladderAtt;
     std::unique_ptr<Knob> masterKnob;
     juce::ComboBox sizeBox;
+    juce::ToggleButton skinButton { "DARK" };
+    void setDark (bool dark, bool remember);
+    void applySkin();
 
     juce::MidiKeyboardComponent keyboard;
     int lastPresetCounter = -1;
+    bool dark = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LumenView)
 };
@@ -118,6 +136,7 @@ public:
     explicit LumenEditor (LumenProcessor&);
     void paint (juce::Graphics&) override;
     void resized() override;
+    void setDark (bool shouldBeDark) { view.setDarkExternal (shouldBeDark); }
 
     // Default is 78%: about 780 x 500, similar to AIR Xpand!2.
     static constexpr float defaultScale = 0.78f, minScale = 0.6f, maxScale = 1.5f;

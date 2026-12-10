@@ -1,0 +1,30 @@
+name: Render brand assets
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "brand/**"
+      - ".github/workflows/brand.yml"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render logo variants (1080x1080 PNG)
+        run: |
+          mkdir -p out
+          for v in profile light dark clear; do
+            extra=""
+            [ "$v" = "clear" ] && extra="--default-background-color=00000000"
+            google-chrome --headless=new --no-sandbox --hide-scrollbars $extra \
+              --virtual-time-budget=6000 --window-size=1080,1080 \
+              --screenshot="$PWD/out/lumen-logo-$v.png" \
+              "file://$PWD/brand/logo.html?v=$v"
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Brand
+          path: out
