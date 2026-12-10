@@ -15,7 +15,8 @@ Lumen is a polyphonic synth plugin for moody, late-night R&B production. It cove
 - Effects: drive, ping-pong delay with low/high cut on the repeats, reverb, and a master level with a transparent soft clipper
 - 30 factory presets in Keys, Bells, Pads, Leads, Bass and Plucks. DAWs also see them as host programs.
 - Sustain pedal, pitch bend (±2 semitones), mod wheel and aftertouch. The **Performance** panel sets velocity response and how much the mod wheel and aftertouch move vibrato and the filter.
-- A resizable window, from 80% to 150% of the default size
+- A resizable window, from 60% to 150% of the design size, plus a Size menu (Small, Medium, Large)
+- A **light and dark skin**. The **DARK** button in the header switches them, and Lumen remembers your choice.
 
 ## Formats and DAWs
 
@@ -78,3 +79,6 @@ To add a preset, add an entry to `Source/Presets.cpp`. Any parameter you leave o
 
 ## Website
 `site/` is a static landing page (`index.html`, `styles.css`, `app.js`, plus `assets/` with the UI screenshot and MP3 previews). It has no build step, so any static host works, such as GitHub Pages, Netlify or Vercel. The download buttons link to the latest GitHub release.
+
+## Brand and launch
+`brand/` has the logo artwork (`logo.html` plus rendered PNGs). `docs/LAUNCH.md` covers the domain, business email, payments and Instagram plan.
