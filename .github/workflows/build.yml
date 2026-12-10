@@ -105,7 +105,7 @@ jobs:
       - name: Website assets (UI screenshot + MP3 previews)
         run: |
           mkdir -p site-assets
-          cp demos/lumen-ui.png site-assets/
+          cp demos/lumen-ui.png demos/lumen-ui-dark.png site-assets/
           for f in demos/*.wav; do
             name=$(basename "$f" .wav | sed 's/^[0-9]* //' | tr 'A-Z ' 'a-z-')
             ffmpeg -loglevel error -y -i "$f" -codec:a libmp3lame -b:a 160k "site-assets/$name.mp3"
