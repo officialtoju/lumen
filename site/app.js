@@ -28,5 +28,17 @@
   });
 
   audio.addEventListener("ended", stop);
+  // Buy buttons: point at the checkout link, or explain if it has not been set up yet.
+  const checkout = window.LUMEN_CHECKOUT_URL;
+  document.querySelectorAll("[data-buy]").forEach(function (el) {
+    if (checkout) {
+      el.href = checkout;
+    } else {
+      el.addEventListener("click", function (e) {
+        e.preventDefault();
+        alert("Checkout is not open yet. Please check back soon.");
+      });
+    }
+  });
   document.getElementById("year").textContent = new Date().getFullYear();
 })();
