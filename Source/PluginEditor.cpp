@@ -283,8 +283,8 @@ LicensePanel::LicensePanel (lumen::LicenseManager& l) : license (l)
 
     primary.setButtonText ("Activate");
     primary.onClick = [this] { license.activate (keyEdit.getText()); };
-    buy1.setButtonText ("Buy Lumen  \xc2\xb7  $49.99");
-    buy2.setButtonText ("Buy another license  \xc2\xb7  $49.99");
+    buy1.setButtonText (juce::String::fromUTF8 ("Buy Lumen  \xc2\xb7  $49.99"));
+    buy2.setButtonText (juce::String::fromUTF8 ("Buy another license  \xc2\xb7  $49.99"));
     buy1.onClick = buy2.onClick = [this] { buy(); };
     freeBtn.setButtonText ("Free up my computers");
     freeBtn.onClick = [this] { license.freeUpComputers (emailEdit.getText()); };
@@ -353,36 +353,40 @@ void LicensePanel::refresh()
 
 void LicensePanel::resized()
 {
-    const auto bounds = getLocalBounds();
-    const int w = 480;
-    int h = 28 + 34 + 12;                                     // padding + title + gap
-    const int bodyLines = juce::jmax (2, body.getText().length() / 52 + 1 + body.getText().retainCharacters ("\n").length());
-    const int bodyH = bodyLines * 20 + 6;
-    h += bodyH + 14;
-    if (keyEdit.isVisible()) h += 40 + 12 + 40 + 10;
-    if (buy1.isVisible()) h += 40 + 10;
-    if (hint.isVisible()) h += 36 + 6 + 36 + 10 + 40 + 10 + 40 + 10 + 34 + 10 + 34;
-    if (deactivateBtn.isVisible()) h += 40 + 10;
-    if (closeBtn.isVisible() && ! hint.isVisible()) h += 34 + 10;
-    h += 20;
-    card = juce::Rectangle<int> (w, h).withCentre (bounds.getCentre());
+    const int w = 480, pad = 28, inner = w - 2 * pad;
+    auto textHeight = [inner] (const juce::String& t, float size)
+    {
+        juce::AttributedString as;
+        as.setJustification (juce::Justification::centred);
+        as.append (t, lumenFont (size));
+        juce::TextLayout layout;
+        layout.createLayout (as, (float) inner);
+        return (int) std::ceil (layout.getHeight()) + 6;
+    };
 
-    auto r = card.reduced (28, 28);
-    title.setBounds (r.removeFromTop (34)); r.removeFromTop (12);
-    body.setBounds (r.removeFromTop (bodyH)); r.removeFromTop (14);
-    auto row = [&r] (int height, int gap = 10) { auto x = r.removeFromTop (height); r.removeFromTop (gap); return x; };
-    if (keyEdit.isVisible()) { keyEdit.setBounds (row (40, 12)); primary.setBounds (row (40)); }
-    if (buy1.isVisible()) buy1.setBounds (row (40));
+    struct Item { juce::Component* c; int h; int gapAfter; };
+    std::vector<Item> items;
+    items.push_back ({ &title, 34, 8 });
+    items.push_back ({ &body, textHeight (body.getText(), 14.5f), 16 });
+    if (keyEdit.isVisible()) { items.push_back ({ &keyEdit, 40, 12 }); items.push_back ({ &primary, 40, 10 }); }
+    if (buy1.isVisible()) items.push_back ({ &buy1, 40, 10 });
     if (hint.isVisible())
     {
-        hint.setBounds (row (36, 6));
-        emailEdit.setBounds (row (36));
-        freeBtn.setBounds (row (40));
-        buy2.setBounds (row (40));
-        otherKeyBtn.setBounds (row (34));
+        items.push_back ({ &hint, textHeight (hint.getText(), 13.0f), 8 });
+        items.push_back ({ &emailEdit, 36, 10 });
+        items.push_back ({ &freeBtn, 40, 10 });
+        items.push_back ({ &buy2, 40, 10 });
+        items.push_back ({ &otherKeyBtn, 34, 10 });
     }
-    if (deactivateBtn.isVisible()) deactivateBtn.setBounds (row (40));
-    if (closeBtn.isVisible()) closeBtn.setBounds (r.removeFromTop (34));
+    if (deactivateBtn.isVisible()) items.push_back ({ &deactivateBtn, 40, 10 });
+    if (closeBtn.isVisible()) items.push_back ({ &closeBtn, 34, 0 });
+
+    int total = 2 * pad;
+    for (auto& it : items) total += it.h + it.gapAfter;
+    card = juce::Rectangle<int> (w, total).withCentre (getLocalBounds().getCentre());
+
+    int y = card.getY() + pad;
+    for (auto& it : items) { it.c->setBounds (card.getX() + pad, y, inner, it.h); y += it.h + it.gapAfter; }
 }
 
 void LicensePanel::paint (juce::Graphics& g)
