@@ -80,7 +80,7 @@ struct Machine
 {
     Machine (FakeServer& s, const juce::String& name, juce::int64& clockRef, juce::File folderIn = {})
         : folder (folderIn == juce::File() ? juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                                 .getChildFile ("lumen-test-" + juce::Uuid().toDictionaryString())
+                                                 .getChildFile ("lumen-test-" + juce::Uuid().toString())
                                            : folderIn),
           server (s), clock (clockRef), machineName (name)
     {
@@ -185,7 +185,7 @@ inline void licenseTests()
     {   // threads: a real background run, then a clean shutdown
         FakeServer srv; srv.valid = { K1 }; juce::int64 clock = 1'800'000'000;
         lumen::LicenseManager::Options o;
-        o.async = true; o.folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lumen-test-" + juce::Uuid().toDictionaryString());
+        o.async = true; o.folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lumen-test-" + juce::Uuid().toString());
         o.deviceId = "async"; o.now = [&clock] { return clock; };
         o.transport = [&srv] (const juce::String& p, const juce::var& b) { std::this_thread::sleep_for (std::chrono::milliseconds (50)); return srv.handle (p, b); };
         auto start = std::chrono::steady_clock::now();
@@ -425,7 +425,7 @@ inline void licensedBuildTests (const juce::File& outDir)
 {
     std::printf("Licensed build (LUMEN_LICENSING=ON):\n");
     FakeServer srv; srv.valid = { K1 }; juce::int64 clock = 1'800'000'000;
-    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lumen-test-" + juce::Uuid().toDictionaryString());
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lumen-test-" + juce::Uuid().toString());
 
     LumenProcessor::licenseOptionsHook = [&] (lumen::LicenseManager::Options& o)
     {
@@ -469,7 +469,7 @@ inline void licensedBuildTests (const juce::File& outDir)
         for (auto [name, kind] : shots)
         {
             srv.devices.clear(); srv.resets = 0;
-            const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lumen-shot-" + juce::Uuid().toDictionaryString());
+            const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lumen-shot-" + juce::Uuid().toString());
             LumenProcessor::licenseOptionsHook = [&, f] (lumen::LicenseManager::Options& o)
             {
                 o.async = false; o.folder = f; o.deviceId = "this-computer"; o.now = [&clock] { return clock; };

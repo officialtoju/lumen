@@ -13,6 +13,9 @@
 #ifndef LUMEN_LICENSE_URL
  #define LUMEN_LICENSE_URL ""
 #endif
+#ifndef LUMEN_VERSION
+ #define LUMEN_VERSION "1.0"
+#endif
 #ifndef LUMEN_PURCHASE_URL
  #define LUMEN_PURCHASE_URL "https://buy.stripe.com/00weVecaK02fdpM41q6Ri03"
 #endif

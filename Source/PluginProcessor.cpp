@@ -65,7 +65,7 @@ lumen::LicenseManager::Options LumenProcessor::makeLicenseOptions()
     lumen::LicenseManager::Options o;
     o.baseUrl = LUMEN_LICENSE_URL;
     o.purchaseUrl = LUMEN_PURCHASE_URL;
-    o.version = JucePlugin_VersionString;
+    o.version = LUMEN_VERSION;
     if (licenseOptionsHook) licenseOptionsHook (o);
     return o;
 }
@@ -464,6 +464,15 @@ void LumenProcessor::setStateInformation (const void* data, int sizeInBytes)
             uiScale = (float) tree.getProperty ("uiScale", 0.78f);
             darkSkin = (bool) tree.getProperty ("darkSkin", darkSkin.load());
             apvts.replaceState (tree);
+            // replaceState() skips on/off and stepped parameters whose saved value happens to equal the
+            // last stored one, even when the live value differs (e.g. Mono). Push every saved value explicitly.
+            for (auto* param : getParameters())
+                if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (param))
+                {
+                    const auto child = apvts.state.getChildWithProperty ("id", rp->paramID);
+                    if (child.isValid() && child.hasProperty ("value"))
+                        rp->setValueNotifyingHost (rp->convertTo0to1 ((float) child.getProperty ("value")));
+                }
             ++presetChangeCounter;
         }
 }

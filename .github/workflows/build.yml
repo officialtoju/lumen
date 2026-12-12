@@ -67,7 +67,12 @@ jobs:
             Windows) URL=pluginval_Windows.zip; BIN=./pluginval.exe ;;
           esac
           curl -sL -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/$URL"
-          mkdir -p pv && unzip -q pv.zip -d pv
+          mkdir -p pv
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            powershell -NoProfile -Command "Expand-Archive -Force pv.zip pv"
+          else
+            unzip -q pv.zip -d pv
+          fi
           OUT=build/Lumen_artefacts; [ -d "$OUT/Release" ] && OUT="$OUT/Release"
           cd pv
           PLUGINS="../$OUT/VST3/Lumen.vst3"
