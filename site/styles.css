@@ -263,3 +263,18 @@ details p { margin: 0 0 20px; color: var(--grey-text); }
   box-shadow: 0 10px 30px -8px rgba(0,0,0,.5); transition: transform .15s ease; }
 .play-big::after { content: ""; position: absolute; left: 30px; top: 22px; border-left: 24px solid var(--blue); border-top: 16px solid transparent; border-bottom: 16px solid transparent; }
 .reel-play:hover .play-big { transform: scale(1.06); }
+
+/* hype wall: replies from producers */
+.hype { background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #60a5fa 100%); text-align: center; }
+.hype h2 { color: #fff; max-width: 760px; margin-inline: auto; }
+.hype .eyebrow { color: rgba(255,255,255,.8); }
+.hype .section-lead { color: rgba(255,255,255,.88); margin-inline: auto; }
+.hype-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; max-width: 720px; margin: 36px auto 0; }
+.dm { margin: 0; background: #0d1017; color: #e6ebf4; border-radius: 20px; padding: 20px 22px 22px; text-align: left;
+  box-shadow: 0 30px 50px -28px rgba(7,12,40,.8); }
+.dm small { display: block; color: #8b93a7; font-size: 12.5px; margin-bottom: 14px; }
+.dm .bubble { position: relative; display: inline-block; background: #262a33; border-radius: 22px; padding: 11px 20px;
+  font-size: 22px; font-weight: 500; line-height: 1.25; }
+.dm .reaction { position: absolute; right: -8px; bottom: -14px; background: #262a33; border: 2px solid #0d1017;
+  border-radius: 999px; padding: 1px 6px; font-size: 15px; line-height: 1.3; }
+.dm cite { display: block; margin-top: 22px; font-style: normal; font-size: 13px; color: #8b93a7; }
