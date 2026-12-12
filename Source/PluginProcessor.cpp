@@ -57,6 +57,7 @@ LumenProcessor::LumenProcessor()
       license (makeLicenseOptions())
 {
     darkSkin = loadDefaultSkin();
+    glowMode = loadDefaultGlow();
     setCurrentProgram (0);
 }
 
@@ -84,6 +85,19 @@ bool LumenProcessor::loadDefaultSkin()
 {
     juce::PropertiesFile props (skinSettingsOptions());
     return props.getBoolValue ("darkSkin", false);
+}
+
+int LumenProcessor::loadDefaultGlow()
+{
+    juce::PropertiesFile props (skinSettingsOptions());
+    return juce::jlimit (0, 11, props.getIntValue ("glowMode", 11));
+}
+
+void LumenProcessor::saveDefaultGlow (int mode)
+{
+    juce::PropertiesFile props (skinSettingsOptions());
+    props.setValue ("glowMode", mode);
+    props.saveIfNeeded();
 }
 
 void LumenProcessor::saveDefaultSkin (bool dark)
@@ -147,7 +161,7 @@ APVTS::ParameterLayout LumenProcessor::createLayout()
     l.add (fp ("delayFb", "Delay Feedback", 0.0f, 0.9f, 0.35f));
     l.add (fp ("delayLoCut", "Delay Low Cut", 20.0f, 2000.0f, 20.0f, 200.0f, "Hz"));
     l.add (fp ("delayHiCut", "Delay High Cut", 1000.0f, 18000.0f, 18000.0f, 6000.0f, "Hz"));
-    l.add (fp ("reverbMix", "Reverb Mix", 0.0f, 1.0f, 0.25f));
+    l.add (fp ("reverbMix", "Reverb Mix", 0.0f, 1.0f, 0.18f));
     l.add (fp ("reverbSize", "Reverb Size", 0.0f, 1.0f, 0.6f));
     l.add (fp ("master", "Master", -24.0f, 6.0f, -3.0f, -1.0f, "dB"));
     return l;
@@ -451,6 +465,7 @@ void LumenProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("preset", currentPreset, nullptr);
     state.setProperty ("uiScale", uiScale.load(), nullptr);
     state.setProperty ("darkSkin", darkSkin.load(), nullptr);
+    state.setProperty ("glowMode", glowMode.load(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -463,6 +478,7 @@ void LumenProcessor::setStateInformation (const void* data, int sizeInBytes)
             currentPreset = tree.getProperty ("preset", 0);
             uiScale = (float) tree.getProperty ("uiScale", 0.78f);
             darkSkin = (bool) tree.getProperty ("darkSkin", darkSkin.load());
+            glowMode = juce::jlimit (0, 11, (int) tree.getProperty ("glowMode", glowMode.load()));
             apvts.replaceState (tree);
             // replaceState() skips on/off and stepped parameters whose saved value happens to equal the
             // last stored one, even when the live value differs (e.g. Mono). Push every saved value explicitly.

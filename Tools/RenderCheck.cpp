@@ -148,17 +148,22 @@ int main (int argc, char** argv)
         shotProc.setPlayConfigDetails (0, 2, sr, announced);
         shotProc.prepareToPlay (sr, announced);
         shotProc.setCurrentProgram (0);
-        for (const bool dark : { false, true })
+        struct Look { const char* file; bool dark; int glow; };
+        const Look looks[] = { { "lumen-ui.png", false, 11 }, { "lumen-ui-dark.png", true, 11 },
+                               { "lumen-ui-glow.png", true, 0 }, { "lumen-ui-glow-blue.png", true, 7 } };
+        for (const auto& look : looks)
         {
+            const bool dark = look.dark;
             shotProc.darkSkin = dark;
+            shotProc.glowMode = look.glow;
             std::unique_ptr<juce::AudioProcessorEditor> editor (shotProc.createEditor());
             const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 2.0f);
-            auto shot = outDir.getChildFile (dark ? "lumen-ui-dark.png" : "lumen-ui.png");
+            auto shot = outDir.getChildFile (look.file);
             shot.deleteFile();
             juce::FileOutputStream os (shot);
             juce::PNGImageFormat png;
             const bool ok = os.openedOk() && png.writeImageToStream (image, os);
-            std::printf ("UI screenshot (%s) %dx%d: %s\n", dark ? "dark" : "light", image.getWidth(), image.getHeight(), ok ? "OK" : "FAIL");
+            std::printf ("UI screenshot (%s) %dx%d: %s\n", look.file, image.getWidth(), image.getHeight(), ok ? "OK" : "FAIL");
             if (! ok) ++failures;
         }
     }

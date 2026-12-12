@@ -14,7 +14,7 @@ When you buy
 - The payment status and amount.
 - We do not see or store your card number. Payments are handled by Stripe.
 
-When you activate the plugin
+When you activate the plugin (in versions of Lumen that ask for a licence key)
 
 - Your licence key. On our server we keep only a scrambled (hashed) version of it, not the key itself.
 - A device code. It is made from your computer's hardware identifier by a one-way scrambling step, so we can't read back your serial numbers or reconstruct your computer's details from it.

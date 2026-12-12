@@ -63,7 +63,10 @@ public:
     static constexpr double demoSeconds = 45.0; // unlicensed copies go quiet after this much sound
     // tests can change the licence settings (fake server, temp folder) before a processor is created
     static inline std::function<void (lumen::LicenseManager::Options&)> licenseOptionsHook;
-    static bool loadDefaultSkin();         // last skin the user picked (any project)
+    std::atomic<int> glowMode { 11 };       // ambient glow colour (11 = off), saved with the project
+    static bool loadDefaultSkin();
+    static int loadDefaultGlow();
+    static void saveDefaultGlow (int mode);         // last skin the user picked (any project)
     static void saveDefaultSkin (bool dark);
 
 private:

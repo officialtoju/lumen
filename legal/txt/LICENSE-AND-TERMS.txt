@@ -13,25 +13,26 @@ You are buying a licence to use Lumen. You do not own the software. One licence 
 2. Your two computers
 ---------------------
 
-One licence key can be activated on up to 2 computers that you own or personally use, for example a studio desktop and a laptop. Each computer needs its own activation.
+One licence covers up to 2 computers that you own or personally use, for example a studio desktop and a laptop. In versions of Lumen that ask for a licence key, each computer needs its own activation and counts as one of your 2.
 
 - Activating a computer links your key to a code that identifies that computer. See the Privacy and Data page for exactly what we store.
 - You can move a licence to a new computer at any time. Open Lumen on the old computer, choose License, and click Deactivate this computer. Then activate the new one.
 - If a computer is lost, broken or sold and you can't deactivate it, email support@lumenaudiovst.com and we will free up the slot.
+- These activation steps apply to versions of Lumen that ask for a key.
 
 3. Sharing and the limit of 2 computers
 ---------------------------------------
 
 Your key is personal. Do not share it, post it, sell it or give it to anyone else.
 
-If a key is used on more than 2 computers at once, the third computer is not activated. Lumen then shows a message offering to buy another licence. Each extra person or extra pair of computers needs its own licence.
+In versions that ask for a key, if a key is used on more than 2 computers at once, the third computer is not activated. Lumen then shows a message offering to buy another licence. Each extra person or extra pair of computers needs its own licence.
 
 If we find that a key has been shared or resold, we may disable it. We will usually email you first. We may disable a key straight away in cases of fraud, chargebacks or a refunded purchase.
 
 4. Internet connection
 ----------------------
 
-Lumen needs an internet connection to activate. After that it works offline. It checks your licence again about once a month, and when it does, it needs a connection for a moment. If Lumen can't check for more than 30 days, it asks you to connect to the internet before it keeps working.
+In versions that ask for a key, Lumen needs an internet connection to activate. After that it works offline. It checks your licence again about once a month, and when it does, it needs a connection for a moment. If Lumen can't check for more than 30 days, it asks you to connect to the internet before it keeps working.
 
 5. Making music with Lumen
 --------------------------

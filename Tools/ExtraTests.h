@@ -358,7 +358,7 @@ inline void stressTests()
         LumenProcessor a, b;
         a.setPlayConfigDetails (0, 2, 48000.0, 512); b.setPlayConfigDetails (0, 2, 48000.0, 512);
         randomiseParameters (a, rng, 0.2f);
-        a.darkSkin = true; a.uiScale = 1.25f;
+        a.darkSkin = true; a.glowMode = 7; a.uiScale = 1.25f;
         juce::MemoryBlock saved; a.getStateInformation (saved);
         b.setStateInformation (saved.getData(), (int) saved.getSize());
         bool same = true; juce::String firstDiff;
@@ -375,7 +375,7 @@ inline void stressTests()
                     }
                 }
         check ("all parameters survive save and load", same, firstDiff);
-        check ("skin and window size survive save and load", b.darkSkin.load() && std::abs (b.uiScale.load() - 1.25f) < 1.0e-4f);
+        check ("skin, glow colour and window size survive save and load", b.darkSkin.load() && b.glowMode.load() == 7 && std::abs (b.uiScale.load() - 1.25f) < 1.0e-4f);
         bool survived = true;
         juce::MemoryBlock junk; for (int i = 0; i < 5000; ++i) junk.append (&i, 1);
         b.setStateInformation (junk.getData(), (int) junk.getSize());

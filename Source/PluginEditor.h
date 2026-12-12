@@ -15,13 +15,28 @@ enum ColourIds
     bg = 0x2a00001, panel, panelHi, outline, text, caption, textDim,
     accent, accent2, onAccent, knobTop, knobBot, shadow
 };
+
+// Glow colour choices for the third skin (the order of the header drop-down). Off = plain dark skin.
+enum GlowMode { GlowMulti = 0, GlowCyan, GlowPink, GlowAmber, GlowEmerald, GlowPurple, GlowCrimson,
+                GlowBlue, GlowLime, GlowGold, GlowIce, GlowOff, numGlowModes };
+inline const char* glowNames[numGlowModes] = { "Multi (Anime)", "Cyan", "Pink", "Amber", "Emerald", "Purple",
+                                               "Crimson Red", "Electric Blue", "Lime", "Gold", "Ice White", "Off" };
+inline const char* glowShortNames[numGlowModes] = { "MULTI", "CYAN", "PINK", "AMBER", "EMERALD", "PURPLE",
+                                                    "RED", "BLUE", "LIME", "GOLD", "ICE", "OFF" };
+// Section ids used to colour each part of the interface in "Multi" mode.
+enum Section { SecOsc = 0, SecFm, SecFilter, SecAmp, SecFenv, SecLfo, SecMotion, SecPerform, SecFx, SecOther };
 }
 
 class LumenLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     LumenLookAndFeel();
-    void setSkin (bool dark); // false = white/grey/blue, true = dark
+    // dark = false: white/grey/blue. dark = true: dark. dark with a glow mode other than Off: the ambient glow skin.
+    void setSkin (bool dark, int glowMode = skin::GlowOff);
+    bool glowActive() const noexcept { return darkMode && glow != skin::GlowOff; }
+    int getGlowMode() const noexcept { return glow; }
+    juce::Colour glowFor (int section, int index) const; // colour for a part of the interface
+    static juce::Colour rainbow (float position01);       // red ... violet, for the keyboard
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos,
                            float startAngle, float endAngle, juce::Slider&) override;
     void drawComboBox (juce::Graphics&, int w, int h, bool down, int, int, int, int, juce::ComboBox&) override;
@@ -29,6 +44,9 @@ public:
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override { return lumenFont (13.0f); }
     juce::Font getPopupMenuFont() override { return lumenFont (13.0f); }
+private:
+    bool darkMode = false;
+    int glow = skin::GlowOff;
 };
 
 // Rotary knob with caption, bound to a parameter.
@@ -40,6 +58,9 @@ public:
     void paint (juce::Graphics&) override;
     void setCompact (juce::Component* popupParent); // no value box; value shows in a popup while dragging
     void lookAndFeelChanged() override;
+    void setSection (int sectionId, int indexInSection);
+    juce::Point<float> dialCentre();   // centre of the dial, in this component's parent's coordinates
+    float dialRadius();
 private:
     juce::Slider slider;
     juce::String caption;
@@ -62,17 +83,35 @@ private:
 class Panel : public juce::Component
 {
 public:
-    explicit Panel (const juce::String& t) : title (t) {}
+    explicit Panel (const juce::String& t, int sectionId = skin::SecOther) : title (t), section (sectionId) {}
     void paint (juce::Graphics&) override;
     void resized() override;
-    void addKnob (Knob* k) { knobs.add (k); addAndMakeVisible (k); }
+    void addKnob (Knob* k) { k->setSection (section, knobs.size()); knobs.add (k); addAndMakeVisible (k); }
     void addChoice (ChoiceBox* c) { choices.add (c); addAndMakeVisible (c); }
     void setTitleComponent (juce::Component* c) { titleComponent = c; addAndMakeVisible (c); }
 private:
     juce::String title;
+    int section;
     juce::OwnedArray<Knob> knobs;
     juce::OwnedArray<ChoiceBox> choices;
     juce::Component* titleComponent = nullptr;
+};
+
+// Draws the LED glow on top of the piano keys (the glow skin): a coloured bar at the foot of every key, and a
+// bloom on keys that are held. It doesn't take mouse clicks; the keyboard underneath handles those.
+class KeyLedOverlay : public juce::Component, private juce::MidiKeyboardStateListener, private juce::AsyncUpdater
+{
+public:
+    KeyLedOverlay (juce::MidiKeyboardComponent&, juce::MidiKeyboardState&);
+    ~KeyLedOverlay() override;
+    void paint (juce::Graphics&) override;
+    std::function<juce::Colour (int)> ledFor; // colour of a key's LED
+private:
+    void handleNoteOn (juce::MidiKeyboardState*, int, int, float) override { triggerAsyncUpdate(); }
+    void handleNoteOff (juce::MidiKeyboardState*, int, int, float) override { triggerAsyncUpdate(); }
+    void handleAsyncUpdate() override { repaint(); }
+    juce::MidiKeyboardComponent& keys;
+    juce::MidiKeyboardState& state;
 };
 
 // Key entry, "already on 2 computers" prompt and licence status. Shown over the interface.
@@ -130,9 +169,11 @@ private:
     juce::TextButton prevButton { "<" }, nextButton { ">" };
     juce::Rectangle<int> browserArea;
 
-    Panel oscPanel { "OSCILLATORS" }, fmPanel { "FM  /  TINE" }, filterPanel { "FILTER" },
-          ampPanel { "AMP ENVELOPE" }, fenvPanel { "FILTER ENVELOPE" }, lfoPanel { "LFO  /  VIBRATO" },
-          motionPanel { "MOTION" }, performPanel { "PERFORMANCE" }, fxPanel { "EFFECTS" };
+    Panel oscPanel { "OSCILLATORS", skin::SecOsc }, fmPanel { "FM  /  TINE", skin::SecFm },
+          filterPanel { "FILTER", skin::SecFilter }, ampPanel { "AMP ENVELOPE", skin::SecAmp },
+          fenvPanel { "FILTER ENVELOPE", skin::SecFenv }, lfoPanel { "LFO  /  VIBRATO", skin::SecLfo },
+          motionPanel { "MOTION", skin::SecMotion }, performPanel { "PERFORMANCE", skin::SecPerform },
+          fxPanel { "EFFECTS", skin::SecFx };
 
     juce::ToggleButton monoButton { "MONO" }, ladderButton { "LADDER" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoAtt, ladderAtt;
@@ -140,6 +181,11 @@ private:
     juce::ComboBox sizeBox;
     juce::ToggleButton skinButton { "DARK" };
     juce::TextButton licenseButton { "LICENSE" };
+    juce::TextButton glowButton { "GLOW: OFF" };
+    std::unique_ptr<KeyLedOverlay> keyLeds;
+    int glow = skin::GlowOff;
+    void setGlow (int mode, bool remember);
+    void showGlowMenu();
     std::unique_ptr<LicensePanel> licensePanel;
     int lastLicenseRevision = -1;
     void setDark (bool dark, bool remember);

@@ -23,8 +23,10 @@ Mac (Apple Silicon or Intel)
 
 You can also run Lumen.exe (Windows) or Lumen.app (Mac) without a DAW.
 
-2. Activate
------------
+2. Activate (only if your version of Lumen asks for a key)
+----------------------------------------------------------
+
+If you see an Activate Lumen window or a License button, you need your licence key. If not, skip to the next section.
 
 1. Open Lumen. Click License.
 2. Paste the licence key from your purchase email or the page you saw after paying, and click Activate.
