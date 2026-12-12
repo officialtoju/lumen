@@ -24,6 +24,24 @@ jobs:
               "file://$PWD/brand/logo.html?v=$v"
           done
           ls -la out
+
+      - name: Website and app icons (from the mark only, no text)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          mkdir -p out/icons
+          google-chrome --headless=new --no-sandbox --hide-scrollbars --default-background-color=00000000 \
+            --virtual-time-budget=3000 --window-size=512,512 --screenshot="$PWD/out/icons/icon-512.png" \
+            "file://$PWD/brand/icon.html?f=icon.svg"
+          google-chrome --headless=new --no-sandbox --hide-scrollbars --default-background-color=00000000 \
+            --virtual-time-budget=3000 --window-size=512,512 --screenshot="$PWD/out/icons/icon-square-512.png" \
+            "file://$PWD/brand/icon.html?f=icon-square.svg"
+          convert out/icons/icon-512.png -resize 192x192 out/icons/icon-192.png
+          convert out/icons/icon-512.png -resize 32x32 out/icons/favicon-32.png
+          convert out/icons/icon-512.png -resize 16x16 out/icons/favicon-16.png
+          convert out/icons/icon-square-512.png -resize 180x180 -background "#2563eb" -alpha remove -alpha off out/icons/apple-touch-icon.png
+          convert out/icons/icon-512.png -define icon:auto-resize=48,32,16 out/icons/favicon.ico
+          cp brand/icon.svg out/icons/favicon.svg
+          ls -la out/icons
       - uses: actions/upload-artifact@v4
         with:
           name: Lumen-Brand
