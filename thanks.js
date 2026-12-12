@@ -1,3 +1,16 @@
+// Highlights the download that matches the visitor's computer and puts it first.
+(function () {
+  const ua = (navigator.userAgent || "") + " " + (navigator.platform || "");
+  const isWin = /Win/i.test(ua);
+  const isMac = /Mac/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua);
+  const mac = document.getElementById("dl-mac"), win = document.getElementById("dl-win");
+  const pick = isWin ? win : isMac ? mac : null;
+  if (pick) {
+    pick.classList.add("detected");
+    if (pick === win && win.parentNode && mac) win.parentNode.insertBefore(win, mac);
+  }
+})();
+
 // Shows the buyer's licence key after Stripe redirects them here with ?session_id=cs_...
 // Needs window.LUMEN_LICENSE_API (set in checkout.js) to be the licence server URL. Hidden until then.
 (function () {

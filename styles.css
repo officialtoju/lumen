@@ -215,3 +215,34 @@ details p { margin: 0 0 20px; color: var(--grey-text); }
 .keybox { background: var(--white); border: 1px solid var(--grey-line); border-radius: var(--radius); padding: 20px 24px; margin: 28px auto 0; max-width: 560px; text-align: center; }
 .keybox code { font-size: 20px; letter-spacing: .06em; word-break: normal; display: inline-block; margin: 8px 0; padding: .35em .7em; }
 .keybox p { margin: 6px 0; color: var(--grey-text); }
+
+/* thank-you page downloads */
+.downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 760px; margin: 36px auto 0; }
+.dl-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 34px 24px 28px; text-decoration: none; text-align: center;
+  background: var(--white); border: 1px solid var(--grey-line); border-radius: 18px; color: var(--blue-deep);
+  box-shadow: 0 14px 30px -22px rgba(29,78,216,.5);
+  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.dl-card:hover { transform: translateY(-2px); border-color: var(--blue-light); box-shadow: 0 20px 36px -22px rgba(37,99,235,.7); }
+.dl-card svg { width: 44px; height: 44px; fill: var(--blue); }
+.dl-card strong { font-size: 20px; }
+.dl-card small { color: var(--grey-text); font-size: 13.5px; line-height: 1.5; }
+.dl-card::after {
+  content: "Download"; margin-top: 10px; padding: 11px 26px; border-radius: 999px;
+  background: var(--blue); color: var(--white); font-weight: 600; font-size: 15px;
+}
+.dl-badge { display: none; position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+  background: var(--blue-deep); color: var(--white); font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
+.dl-card.detected { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.15), 0 20px 36px -22px rgba(37,99,235,.7); }
+.dl-card.detected .dl-badge { display: block; }
+@media (max-width: 640px) { .downloads { grid-template-columns: 1fr; } }
+
+/* skins gallery */
+.skins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 34px; }
+.skins figure { margin: 0; }
+.skins img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--grey-line); box-shadow: 0 24px 50px -30px rgba(15,23,42,.5); }
+.skins figcaption { margin-top: 10px; text-align: center; color: var(--grey-text); font-size: 14px; font-weight: 500; }
+@media (max-width: 760px) { .skins { grid-template-columns: 1fr; } }
