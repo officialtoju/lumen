@@ -668,6 +668,8 @@ LumenView::LumenView (LumenProcessor& p)
     oscPanel.addKnob (new Knob (s, "oscBOct", "Oct B"));
     oscPanel.addKnob (new Knob (s, "oscBDetune", "Detune"));
     oscPanel.addKnob (new Knob (s, "sub", "Sub"));
+    oscPanel.addKnob (new Knob (s, "unison", "Unison"));
+    oscPanel.addKnob (new Knob (s, "uniDetune", "Spread"));
     oscPanel.addKnob (new Knob (s, "glide", "Glide"));
 
     fmPanel.addChoice (new ChoiceBox (s, "fmRatio", "Ratio"));

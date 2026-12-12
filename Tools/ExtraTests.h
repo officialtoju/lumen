@@ -425,6 +425,29 @@ inline void stressTests()
         check ("CPU with 12 voices stays well within real time", avgLoad < 25.0,
                "average " + juce::String (avgLoad, 1) + "% of one core, worst block " + juce::String (worstMs, 2) + " ms of " + juce::String (budgetMs, 1) + " ms");
     }
+    {   // the heaviest case: 12 voices, each a stack of 7 detuned saws
+        LumenProcessor p;
+        p.setPlayConfigDetails (0, 2, 48000.0, 512);
+        p.prepareToPlay (48000.0, 512);
+        for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName (i) == "Hyper Lead") p.setCurrentProgram (i);
+        p.apvts.getParameter ("mono")->setValueNotifyingHost (0.0f);   // polyphonic, so all 12 voices run
+        p.apvts.getParameter ("unison")->setValueNotifyingHost (1.0f); // 7 copies
+        juce::MidiBuffer midi;
+        for (int n = 48; n < 60; ++n) midi.addEvent (juce::MidiMessage::noteOn (1, n, 0.9f), 0);
+        const int blocks = (48000 * 8) / 512;
+        double totalMs = 0.0, worstMs = 0.0; float peak = 0.0f;
+        for (int b = 0; b < blocks; ++b)
+        {
+            juce::AudioBuffer<float> buf (2, 512);
+            const auto t0 = std::chrono::steady_clock::now();
+            p.processBlock (buf, midi); midi.clear();
+            const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
+            totalMs += ms; worstMs = juce::jmax (worstMs, ms); peak = juce::jmax (peak, buf.getMagnitude (0, 512));
+        }
+        const double budgetMs = 512.0 / 48000.0 * 1000.0, avgLoad = (totalMs / blocks) / budgetMs * 100.0;
+        check ("CPU with 12 voices x 7 unison stays within real time, and stays below full scale", avgLoad < 35.0 && peak <= 1.0f && peak > 0.05f,
+               "average " + juce::String (avgLoad, 1) + "% of one core, worst block " + juce::String (worstMs, 2) + " ms, peak " + juce::String (peak, 2));
+    }
 }
 
 //==============================================================================

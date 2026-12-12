@@ -8,7 +8,7 @@ namespace lumen
 {
 const juce::StringArray& getPresetCategories()
 {
-    static const juce::StringArray cats { "All", "Basic", "Keys", "Bells", "Pads", "Leads", "Bass", "Plucks" };
+    static const juce::StringArray cats { "All", "Rage", "Basic", "Keys", "Bells", "Pads", "Leads", "Bass", "Plucks" };
     return cats;
 }
 
@@ -16,6 +16,127 @@ const std::vector<Preset>& getFactoryPresets()
 {
     static const std::vector<Preset> presets =
     {
+        // ---------------- RAGE (thick, bright, driven synths for rage and hyperpop trap) ----------------
+        // Stacked detuned saws (Unison), glide, hard drive. Mostly dry.
+        { "Rage Lead", "Rage", {
+            {"oscAWave",2},{"oscALevel",0.9f},{"unison",5},{"uniDetune",0.5f},
+            {"oscBWave",2},{"oscBOct",1},{"oscBDetune",9},{"oscBMix",0.3f},
+            {"mono",1},{"glide",0.04f},{"ladder",1},
+            {"cutoff",6500},{"res",0.15f},{"fenv",0.25f},{"keyTrack",0.8f},
+            {"aA",0.003f},{"aD",0.3f},{"aS",0.9f},{"aR",0.12f},{"fD",0.3f},{"fS",0.6f},
+            {"lfoRate",6},{"lfoDelay",0.3f},{"lfoPitch",0.12f},
+            {"width",0},{"drive",0.55f},{"chorus",0.2f},{"reverbMix",0.06f},{"delayMix",0} } },
+
+        { "Hyper Lead", "Rage", {
+            {"oscAWave",2},{"oscALevel",1},{"unison",7},{"uniDetune",0.7f},
+            {"oscBWave",3},{"oscBDetune",12},{"oscBMix",0.3f},
+            {"mono",1},{"glide",0.03f},
+            {"cutoff",9000},{"res",0.1f},{"fenv",0.15f},{"keyTrack",0.8f},
+            {"aA",0.003f},{"aD",0.3f},{"aS",0.9f},{"aR",0.1f},
+            {"width",0},{"drive",0.5f},{"chorus",0.25f},{"reverbMix",0.05f},{"delayMix",0} } },
+
+        { "Rage Stab", "Rage", {
+            {"oscAWave",2},{"oscALevel",1},{"unison",5},{"uniDetune",0.45f},{"oscBMix",0},{"ladder",1},
+            {"cutoff",2500},{"res",0.15f},{"fenv",0.6f},{"keyTrack",0.5f},
+            {"aA",0.002f},{"aD",0.3f},{"aS",0.05f},{"aR",0.12f},{"fA",0.002f},{"fD",0.2f},{"fS",0.1f},
+            {"width",0.8f},{"drive",0.4f},{"chorus",0.15f},{"reverbMix",0.05f},{"delayMix",0} } },
+
+        { "Rage Pluck", "Rage", {
+            {"oscAWave",2},{"oscALevel",1},{"unison",3},{"uniDetune",0.3f},{"oscBMix",0},
+            {"cutoff",2200},{"res",0.2f},{"fenv",0.8f},{"keyTrack",0.6f},
+            {"aA",0.001f},{"aD",0.3f},{"aS",0},{"aR",0.1f},{"fA",0.001f},{"fD",0.18f},{"fS",0},
+            {"width",0.7f},{"drive",0.35f},{"chorus",0.15f},{"reverbMix",0.05f},{"delayMix",0} } },
+
+        { "Rage Bell", "Rage", {
+            {"oscAWave",0},{"oscALevel",0.3f},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",6},{"fmIndex",0.6f},{"fmDecay",1.2f},{"fmTine",0.5f},
+            {"cutoff",12000},{"res",0},{"fenv",0},{"keyTrack",0},
+            {"aA",0.001f},{"aD",1.4f},{"aS",0},{"aR",0.3f},
+            {"width",0.6f},{"drive",0.25f},{"chorus",0.25f},{"reverbMix",0.08f},{"delayMix",0} } },
+
+        { "Glass Rage", "Rage", {
+            {"oscAWave",0},{"oscALevel",0.8f},{"oscBWave",1},{"oscBOct",2},{"oscBDetune",0},{"oscBMix",0.4f},
+            {"fmLevel",0.5f},{"fmRatio",6},{"fmIndex",0.35f},{"fmDecay",0.8f},{"fmTine",0.4f},
+            {"mono",1},{"glide",0.02f},
+            {"cutoff",14000},{"res",0},{"fenv",0},{"keyTrack",0.5f},
+            {"aA",0.002f},{"aD",0.4f},{"aS",0.8f},{"aR",0.15f},
+            {"width",0},{"drive",0.1f},{"chorus",0.3f},{"reverbMix",0.06f},{"delayMix",0} } },
+
+        { "Wavy Lead", "Rage", {
+            {"oscAWave",1},{"oscALevel",0.9f},{"unison",3},{"uniDetune",0.3f},
+            {"oscBWave",2},{"oscBDetune",7},{"oscBMix",0.5f},
+            {"mono",1},{"glide",0.08f},
+            {"cutoff",4500},{"res",0.15f},{"fenv",0.2f},{"keyTrack",0.6f},
+            {"aA",0.01f},{"aD",0.4f},{"aS",0.85f},{"aR",0.2f},
+            {"lfoRate",6},{"lfoDelay",0.2f},{"lfoPitch",0.35f},
+            {"width",0},{"drive",0.3f},{"chorus",0.35f},{"reverbMix",0.06f},{"delayMix",0} } },
+
+        { "Alien Lead", "Rage", {
+            {"oscAWave",3},{"oscALevel",0.7f},{"unison",3},{"uniDetune",0.4f},
+            {"oscBWave",0},{"oscBOct",1},{"oscBDetune",0},{"oscBMix",0.3f},
+            {"mono",1},{"glide",0.06f},{"ladder",1},
+            {"cutoff",2800},{"res",0.45f},{"fenv",0.3f},{"keyTrack",0.6f},
+            {"aA",0.005f},{"aD",0.4f},{"aS",0.8f},{"aR",0.15f},
+            {"lfoRate",7},{"lfoCutoff",0.4f},{"lfoPitch",0.1f},
+            {"width",0},{"drive",0.35f},{"chorus",0.2f},{"reverbMix",0.05f},{"delayMix",0} } },
+
+        { "Siren Lead", "Rage", {
+            {"oscAWave",2},{"oscALevel",1},{"unison",2},{"uniDetune",0.2f},{"oscBMix",0},
+            {"mono",1},{"glide",0.25f},
+            {"cutoff",7000},{"res",0.1f},{"fenv",0},{"keyTrack",0.8f},
+            {"aA",0.01f},{"aD",0.3f},{"aS",1},{"aR",0.2f},
+            {"lfoRate",3},{"lfoDelay",0},{"lfoPitch",0.6f},
+            {"width",0},{"drive",0.3f},{"chorus",0.1f},{"reverbMix",0.04f},{"delayMix",0} } },
+
+        { "Chip Rage", "Rage", {
+            {"oscAWave",3},{"oscALevel",1},{"oscBWave",3},{"oscBOct",1},{"oscBDetune",0},{"oscBMix",0.4f},
+            {"mono",1},{"glide",0.01f},
+            {"cutoff",9000},{"res",0},{"fenv",0},{"keyTrack",1},
+            {"aA",0.001f},{"aD",0.2f},{"aS",0.8f},{"aR",0.06f},
+            {"width",0},{"drive",0.3f},{"chorus",0},{"reverbMix",0},{"delayMix",0} } },
+
+        { "Glitch Stab", "Rage", {
+            {"oscAWave",3},{"oscALevel",0.9f},{"unison",3},{"uniDetune",0.5f},{"oscBMix",0},{"ladder",1},
+            {"cutoff",3500},{"res",0.3f},{"fenv",0.5f},{"keyTrack",0.5f},
+            {"aA",0.001f},{"aD",0.15f},{"aS",0},{"aR",0.06f},{"fA",0.001f},{"fD",0.12f},{"fS",0},
+            {"width",0.8f},{"drive",0.45f},{"chorus",0},{"reverbMix",0.03f},{"delayMix",0} } },
+
+        { "Rage Brass", "Rage", {
+            {"oscAWave",2},{"oscALevel",0.8f},{"unison",5},{"uniDetune",0.35f},
+            {"oscBWave",2},{"oscBDetune",7},{"oscBMix",0.4f},{"ladder",1},
+            {"cutoff",1500},{"res",0.15f},{"fenv",0.75f},{"keyTrack",0.5f},
+            {"aA",0.03f},{"aD",0.4f},{"aS",0.8f},{"aR",0.15f},{"fA",0.06f},{"fD",0.35f},{"fS",0.5f},
+            {"width",0.6f},{"drive",0.45f},{"chorus",0.2f},{"reverbMix",0.05f},{"delayMix",0} } },
+
+        { "Evil Pad", "Rage", {
+            {"oscAWave",2},{"oscALevel",0.7f},{"unison",5},{"uniDetune",0.6f},{"oscBMix",0},{"ladder",1},
+            {"cutoff",900},{"res",0.2f},{"fenv",0.3f},{"keyTrack",0.5f},
+            {"aA",0.6f},{"aD",1.0f},{"aS",0.85f},{"aR",1.0f},{"fA",0.8f},{"fD",1.2f},{"fS",0.6f},
+            {"lfoRate",0.25f},{"lfoCutoff",0.15f},
+            {"width",0.9f},{"drive",0.2f},{"chorus",0.5f},{"reverbMix",0.12f},{"delayMix",0} } },
+
+        { "Ghost Keys", "Rage", {
+            {"oscAWave",1},{"oscALevel",0.3f},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",1},{"fmIndex",0.25f},{"fmDecay",1.4f},{"fmTine",0.3f},
+            {"cutoff",5000},{"res",0},{"fenv",0.1f},{"keyTrack",0.3f},
+            {"aA",0.002f},{"aD",2.0f},{"aS",0.15f},{"aR",0.35f},
+            {"tremDepth",0.3f},{"tremRate",4.5f},
+            {"width",0.7f},{"drive",0.1f},{"chorus",0.6f},{"reverbMix",0.12f},{"delayMix",0} } },
+
+        { "Rage 808", "Rage", {
+            {"oscAWave",0},{"oscALevel",1},{"oscBWave",3},{"oscBOct",-1},{"oscBDetune",0},{"oscBMix",0.15f},
+            {"mono",1},{"glide",0.12f},
+            {"cutoff",1500},{"res",0},{"fenv",0},{"keyTrack",0},
+            {"aA",0.002f},{"aD",2.4f},{"aS",0.5f},{"aR",0.3f},
+            {"width",0},{"drive",0.75f},{"chorus",0},{"reverbMix",0},{"delayMix",0} } },
+
+        { "Distorted Bass", "Rage", {
+            {"oscAWave",2},{"oscALevel",0.9f},{"unison",3},{"uniDetune",0.25f},{"oscBMix",0},{"sub",0.5f},
+            {"mono",1},{"ladder",1},
+            {"cutoff",450},{"res",0.3f},{"fenv",0.5f},{"keyTrack",0.4f},
+            {"aA",0.003f},{"aD",0.4f},{"aS",0.8f},{"aR",0.08f},{"fD",0.25f},{"fS",0.2f},
+            {"width",0},{"drive",0.8f},{"chorus",0},{"reverbMix",0},{"delayMix",0} } },
+
         // ---------------- BASIC (clean starting points, no reverb or delay) ----------------
         // Inspired by the plain lead / bass / pad / pluck / brass / organ families found in Serum 2 and Analog Lab.
         { "Basic Saw Lead", "Basic", {

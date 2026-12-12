@@ -117,6 +117,8 @@ APVTS::ParameterLayout LumenProcessor::createLayout()
     l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "oscBOct", 1 }, "Osc B Octave", -2, 2, 0));
     l.add (fp ("oscBDetune", "Osc B Detune", -50.0f, 50.0f, 7.0f, -1.0f, "ct"));
     l.add (fp ("sub", "Sub Osc", 0.0f, 1.0f, 0.0f));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "unison", 1 }, "Unison", 1, 7, 1));
+    l.add (fp ("uniDetune", "Unison Spread", 0.0f, 1.0f, 0.35f));
     l.add (fp ("glide", "Glide", 0.0f, 1.0f, 0.0f, 0.15f, "s"));
     l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "mono", 1 }, "Mono", false));
 
@@ -226,6 +228,8 @@ lumen::VoiceParams LumenProcessor::readParams() const
     p.octB = std::round (pv ("oscBOct"));
     p.detuneCents = pv ("oscBDetune");
     p.sub = pv ("sub");
+    p.unison = (int) std::round (pv ("unison"));
+    p.uniDetune = pv ("uniDetune");
     p.glideSec = pv ("glide");
     p.fmLevel = pv ("fmLevel");
     p.fmRatio = ratioValues[juce::jlimit (0, 9, (int) pv ("fmRatio"))];

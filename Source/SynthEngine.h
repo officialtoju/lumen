@@ -22,6 +22,8 @@ struct VoiceParams
 {
     int   waveA = 1, waveB = 2;
     float levelA = 0.8f, levelB = 0.5f, octB = 0.0f, detuneCents = 7.0f, sub = 0.0f, glideSec = 0.0f;
+    int   unison = 1;              // 1..7 stacked, detuned copies of oscillator A (the "supersaw" sound)
+    float uniDetune = 0.35f;       // 0..1: how far apart the copies are (up to +-60 cents)
     float fmLevel = 0.0f, fmRatio = 1.0f, fmIndex = 0.35f, fmDecay = 1.2f, fmTine = 0.3f;
     float cutoff = 2000.0f, res = 0.1f, fenv = 0.3f, keyTrack = 0.3f, velToFilter = 0.3f;
     float lfoRate = 5.0f, lfoDelay = 0.0f, lfoCutoff = 0.0f, lfoPitch = 0.0f;
@@ -164,6 +166,8 @@ public:
         if (! isActive())
         {
             oscA.reset (Oscillator::zeroPhase (p.waveA));
+            for (int u = 0; u < (int) uni.size(); ++u)      // spread the starting phases so the copies don't line up
+                uni[(size_t) u].reset (wrap01 (Oscillator::zeroPhase (p.waveA) + 0.137f * (float) (u + 1)));
             oscB.reset (Oscillator::zeroPhase (p.waveB));
             subOsc.reset (0.0f);
             fmCar = fmMod = tineMod = 0.0f;
@@ -205,6 +209,17 @@ public:
         filt.setParameters (p.filtEnv);
 
         const float detuneRatio = std::exp2 (p.detuneCents / 1200.0f + p.octB);
+
+        // Unison: extra detuned copies of oscillator A, spread evenly above and below the pitch.
+        const int uniCount = std::clamp (p.unison, 1, 7) - 1;
+        std::array<float, 6> uniRatio {};
+        const float uniSteps = (float) ((uniCount + 1) / 2);
+        for (int u = 0; u < uniCount; ++u)
+        {
+            const float pos = (u % 2 == 0 ? 1.0f : -1.0f) * (float) (u / 2 + 1) / uniSteps;
+            uniRatio[(size_t) u] = std::exp2 (pos * p.uniDetune * 60.0f / 1200.0f);
+        }
+        const float uniGain = 1.0f / std::sqrt ((float) (uniCount + 1));
         const float bendRatio   = std::exp2 (pitchBendSemis / 12.0f);
         const float keyMul = std::exp2 (p.keyTrack * (float) (note - 60) / 12.0f);
         const float velMul = 1.0f + p.velToFilter * (vel - 0.7f) * 2.0f;
@@ -224,7 +239,10 @@ public:
             if (vibDepth > 0.0f) f *= std::exp2 (vibDepth * 0.5f * lfoV / 12.0f); // up to +-0.5 semitone
             const float inc = f / sampleRate;
 
-            float s = p.levelA * oscA.process (p.waveA, inc)
+            float a = oscA.process (p.waveA, inc);
+            for (int u = 0; u < uniCount; ++u)                // the extra detuned copies
+                a += uni[(size_t) u].process (p.waveA, inc * uniRatio[(size_t) u]);
+            float s = p.levelA * a * uniGain
                     + p.levelB * 0.8f * oscB.process (p.waveB, inc * detuneRatio)
                     + p.sub * subOsc.process (0, inc * 0.5f);
 
@@ -264,6 +282,7 @@ public:
 
 private:
     Oscillator oscA, oscB, subOsc;
+    std::array<Oscillator, 6> uni;
     SVFilter filter;
     LadderFilter ladder;
     juce::ADSR amp, filt;

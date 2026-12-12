@@ -5,6 +5,7 @@ Lumen is a polyphonic synth plugin for moody, late-night R&B production. It cove
 ## Sound engine
 
 - 12 voices, plus a **Mono** mode with legato glide for leads and 808 slides
+- **Unison:** up to 7 stacked, detuned copies of oscillator A, with a Spread control, for supersaw-style leads and stabs
 - Two band-limited oscillators (sine, triangle, saw, square). Osc B has its own level, octave (-2 to +2) and detune. There is also a sub oscillator.
 - **FM / Tine** layer for electric pianos and bells: a carrier/modulator pair with selectable ratio (0.5 to 14), index and decay, plus a separate "tine" for the bright attack of a tine EP. Harder playing gives a brighter sound, and high notes decay faster, like a real EP.
 - A clean resonant low-pass filter with envelope amount, key tracking and velocity response
@@ -13,7 +14,7 @@ Lumen is a polyphonic synth plugin for moody, late-night R&B production. It cove
 - An LFO with a **Delay** fade-in for natural vibrato on leads. The mod wheel also adds vibrato.
 - Motion: stereo voice spread (**Width**), stereo **Tremolo**/auto-pan, and chorus
 - Effects: drive, ping-pong delay with low/high cut on the repeats, reverb, and a master level with a transparent soft clipper
-- 50 factory presets in Basic, Keys, Bells, Pads, Leads, Bass and Plucks. The 20 Basic presets are clean starting sounds (saw, square, sine and triangle leads, brass, strings, pads, basses, plucks, organ, clav, simple EP and bell) with no reverb or delay. DAWs also see them as host programs.
+- 66 factory presets in Rage, Basic, Keys, Bells, Pads, Leads, Bass and Plucks. The 16 Rage presets are thick, bright, driven synths for rage and hyperpop trap (stacked detuned saws, glide, hard drive, FM bells, distorted basses, mostly dry). The 20 Basic presets are clean starting sounds (saw, square, sine and triangle leads, brass, strings, pads, basses, plucks, organ, clav, simple EP and bell) with no reverb or delay. DAWs also see them as host programs.
 - Sustain pedal, pitch bend (±2 semitones), mod wheel and aftertouch. The **Performance** panel sets velocity response and how much the mod wheel and aftertouch move vibrato and the filter.
 - A resizable window, from 60% to 150% of the design size, plus a Size menu (Small, Medium, Large)
 - **Three skins.** The **DARK** button switches light and dark. The **GLOW** menu next to it turns on the ambient glow skin: colour-coded LED lighting behind every knob, active button and piano key. Pick Multi (Anime) or one of 10 single colours (cyan, pink, amber, emerald, purple, crimson red, electric blue, lime, gold, ice white), or Off. Lumen remembers your choice.
