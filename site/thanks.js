@@ -6,6 +6,8 @@
   const box = document.getElementById("keybox");
   if (!api || !sid || !box) return;
   box.hidden = false;
+  const lead = document.querySelector(".lead");
+  if (lead) lead.textContent = "Your receipt and licence key are on their way to your email. Download Lumen for your computer below.";
   const out = document.getElementById("licensekey");
   const note = document.getElementById("keynote");
   let tries = 0;

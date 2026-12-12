@@ -1,96 +1,170 @@
 # Lumen launch guide
 
-Prices below were checked on 8 Dec 2026 and change often. Check each provider's own pricing page before you buy.
+How to sell Lumen to customers worldwide. Prices and rules were checked in December 2026 and change often. Check each provider's own pages before you commit. None of this is legal or tax advice. Have a lawyer or accountant look over the policies and tax setup before you take real money.
 
-## 1. Domain: lumenaudio.com
+## 0. Where things stand
 
-I couldn't check whether lumenaudio.com is available (GoDaddy blocks automated lookups). Search it yourself at godaddy.com. If it's taken, try `lumen-audio.com`, `getlumen.com`, `lumensynth.com`, or `.audio`, `.io` or `.co`.
+| Piece | Status |
+|---|---|
+| Plugin (VST3 for FL Studio and Ableton, AU for Logic, standalone) | Built and tested for Mac and Windows |
+| Website | Live at https://officialtoju.github.io/lumen/ (and lumenaudiovst.com once the DNS records are in) |
+| Checkout | Stripe Payment Link, $49.99 |
+| Policies: license, privacy and data, refunds (4 days), international use | Written. On the website under `/legal/` and as `.txt` files inside the zips |
+| Licence keys (2 computers per key, prompt to buy more) | Built and tested. **Not switched on yet**: it needs you to deploy the licence server (section 3) |
+| Domain, business email, Instagram | Your tasks (sections 6 and 7) |
 
-| Registrar | First year (.com) | Renewal (.com) |
-|---|---|---|
-| GoDaddy | $0.01 to $4.99 with promo codes, some need a 3-year purchase | about $22 to $23 per year |
-| Porkbun, Cloudflare, Vercel | about $10 to $12 | about $11 to $12 |
+## 1. What you have to decide or do (checklist)
 
-GoDaddy's first year is cheap and the renewal is about double. Buying at Cloudflare Registrar or Porkbun costs about $11 to $12 every year. Whichever you choose, turn on **domain privacy** (free at most registrars) and **auto-renew**.
+1. Buy `lumenaudiovst.com` (done), add the DNS records for the website (see section 6).
+2. Set up the business email `support@lumenaudiovst.com` (section 6). The policies tell customers to write to it.
+3. Deploy the licence server and connect Stripe to it (section 3). About 20 minutes.
+4. Set the legal details (section 4): your business name and country.
+5. Tax: decide how to handle VAT and sales tax (section 5). This is the most important business decision.
+6. Sign the Mac and Windows builds (section 8) or accept the security warnings.
+7. Test a real purchase end to end in Stripe test mode (section 9).
+8. Remove the old free releases (v1.0.0 to v1.5.0) from GitHub when the licensed version is out, otherwise they stay free forever.
 
-### Point the domain at the website
-The site is on GitHub Pages. After buying the domain:
-1. In the registrar's DNS settings, add four **A records** for `@` pointing to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`.
-2. Add a **CNAME** record: `www` points to `officialtoju.github.io`.
-3. In GitHub, open the repo's **Settings → Pages**, enter `lumenaudio.com` under **Custom domain**, and tick **Enforce HTTPS** once it's available (it can take up to an hour).
-4. Tell me when it's done. I'll add the `CNAME` file to the site so the setting doesn't get wiped.
+## 2. How the pieces fit together
 
-## 2. Business email: support@lumenaudio.com
+```
+Customer  --pays-->  Stripe Payment Link  --webhook-->  Licence server (Cloudflare Worker + database)
+                                                            |  creates a key, emails it, shows it on thanks.html
+Customer  --downloads zip from GitHub release-->  installs Lumen
+Lumen  --activate / check-->  Licence server  (2 computers per key; a 3rd gets a "buy another licence" prompt)
+Refund or chargeback in Stripe  --webhook-->  Licence server switches that key off
+```
 
-| Option | Cost per mailbox | Notes |
-|---|---|---|
-| Zoho Mail | free for up to 5 users (web only), Lite about $1 per month | cheapest real option, 5 GB per mailbox on Lite |
-| Google Workspace Business Starter | about $7 per month (annual plan) | Gmail look and feel, 30 GB, easiest to use |
-| Microsoft 365 Business Basic | about $7 per month (annual plan) | best if you live in Outlook |
+Because the plugin needs a key, the downloads can stay public on GitHub. The files don't work without a key (after 45 seconds of sound they fade out).
 
-I'd pick **Zoho Mail Lite** to start, or **Google Workspace** if you want Gmail. You only pay for the people who log in. `support@` can be an **alias** of your own mailbox, so one paid mailbox covers support@, hello@ and press@.
+## 3. The licence keys (2 computers per key)
 
-Setup is the same for each:
-1. Sign up and enter `lumenaudio.com` as your domain.
-2. The provider gives you a verification record (TXT) and **MX records**. Add them in your registrar's DNS settings.
-3. Also add the **SPF** and **DKIM** records they give you, and a **DMARC** record. Without them your mail can land in spam.
-4. Create the `support` address or alias.
+What a customer sees:
+- After paying, the thank-you page shows their key (and Stripe's receipt arrives by email; with an email provider set up, the key is emailed too).
+- In Lumen they click **License**, paste the key and click **Activate**. That uses 1 of 2 computers.
+- On a **third** computer, Lumen shows "Already on 2 computers" with these choices: **Buy another license**, **Free up my computers** (enter the purchase email), **Use a different key**.
+- To move to a new computer, click **License > Deactivate this computer** on the old one.
+- Lumen works offline for 30 days after each check. It re-checks quietly when you open it.
 
-## 3. Payments: Stripe, PayPal, Apple Pay
+How to switch it on: follow `licensing/README.md` (deploy, Stripe webhook, Payment Link redirect, one GitHub variable). Until you set the GitHub variable `LUMEN_LICENSE_URL`, builds do **not** ask for a key.
 
-The site currently links to free downloads on GitHub. To sell Lumen:
+Day-to-day (all in `licensing/README.md`): give friends tester keys, look up a customer, free their computers, revoke a key.
 
-**Stripe (cards, Apple Pay, Google Pay)**
-1. Create an account at stripe.com and finish verification (identity, bank account).
-2. **Product catalog → Add product**: name "Lumen", one-time price.
-3. **Payment Links → New**: pick the product, and set **After payment** to redirect to a thank-you page.
-4. Check **Settings → Payment methods**: cards, Apple Pay, Google Pay and Link should be on. Apple Pay works on Stripe's hosted Payment Link page with no extra setup.
-5. Copy the payment link. In `site/index.html`, point the two download buttons at it and rename them "Buy Lumen". I can make this change when you send me the link and price.
-6. Test with Stripe test mode first (card `4242 4242 4242 4242`), then switch to live.
+**Limits to know about:**
+- Software licensing can always be cracked by a determined person. This stops casual key sharing between friends. If a key appears on a leak site, revoke it.
+- The licence server is a service you now run. If it is down, new activations fail, and customers already activated keep working for 30 days. Use the free monitoring at uptimerobot.com on `https://your-worker-url/health`.
+- Quantity: the Payment Link sells one licence per payment. Leave "Let customers adjust quantity" off.
 
-**PayPal**
-- Easiest: in Stripe, **Settings → Payment methods → PayPal**, if it's offered for your country.
-- Otherwise: create a PayPal Business account, go to **paypal.com/buttons**, make a **Buy Now** button, and paste its code into the site. PayPal and Stripe can sit side by side.
+## 4. Legal pages and what goes in the zip
 
-**Before you charge anyone**
-- **Delivery.** GitHub release downloads are public, so anyone could download Lumen without paying. Sell through a store that delivers the file privately, such as Lemon Squeezy, Gumroad or Paddle. They also handle sales tax and VAT and support PayPal and Apple Pay. Or keep Stripe and host the files privately (for example Cloudflare R2 with expiring links). Tell me which route you want.
-- **Pages to add:** terms, refund policy and privacy policy. Stripe and PayPal both expect them.
-- **Text to change:** the site says "Free" in the hero and the FAQ.
-- **Tax:** Stripe Tax can collect sales tax and VAT automatically, at an extra fee.
+Written for you in `legal/*.md`. They are turned into the website pages (`site/legal/`) and plain-text files for the zips (`legal/txt/`) by `node tools/build-legal.mjs`. Edit the `.md` file, run the command, commit. CI fails if you forget.
 
-## 4. Instagram: @lumen.audio
+- **License and Terms:** what a licence covers, the 2-computer rule, sharing, offline checks, your music is yours, limits of liability.
+- **Privacy, Data Sharing and Storage:** what is collected (email, billing country, a scrambled device code, OS and version), who gets it (Stripe, Cloudflare, your email provider, GitHub, Google Fonts), where it is stored, how long, and customers' rights.
+- **Refund Policy:** 4 days (96 hours) from purchase, by email, full refund, licence switched off on refund.
+- **International Use Policy:** where Lumen is sold, sanctions, price and tax, local consumer rights, system requirements.
+- **READ-ME-FIRST.txt:** install and activation steps.
 
-Logo files are in `brand/`:
-- `lumen-logo-profile.png` for the profile picture (blue background, crops cleanly to a circle)
-- `lumen-logo-light.png`, `lumen-logo-dark.png`
-- `lumen-logo-clear.png` with a transparent background
+**Before launch, fill in the gaps only you can fill:**
+- Add your legal business name and country to the Terms (section 10 mentions "the place where Lumen Audio is based"). Many card networks and consumer laws expect the seller's name and address to be shown.
+- **EU and UK customers (important):** they normally have a 14-day right to cancel online purchases. For downloads they lose it only if they **agree at checkout** that delivery starts straight away. Your 4-day refund is on top of that. In Stripe, edit the Payment Link: under **Terms of service** turn on **Require customers to accept your terms**, link to `https://lumenaudiovst.com/legal/terms.html`, and add a consent line such as: "I want to start using Lumen immediately and understand I lose my 14-day right to cancel once the download begins, but I can still ask for a refund within 4 days under the Refund Policy."
+- Have a lawyer check the Terms and Privacy pages once you have revenue. A one-hour review for a product like this is usually inexpensive.
 
-### Content ideas
-**Sound demos (your best posts)**
-- 15-second Reels of one preset each: Crystal EP, Honey Lead, 808 Sub Glide. Show the plugin window.
-- "One chord, five presets": the same MIDI played through five sounds.
-- "Honey Lead with the mod wheel": the filter opening while you play.
-- Before and after: a plain demo loop, then the same loop with Lumen layered in.
+## 5. Selling internationally: tax and compliance
 
-**Beats and tutorials**
-- "Make an R&B beat in FL Studio in 60 seconds" using only Lumen.
-- Tip posts: "How to make 808 slides", "How to make your keys sound wide", "3 ways to make a pad sit behind a vocal".
-- Producer challenge: "Make a beat using only the Keys category."
+This is where digital sellers get caught out.
 
-**Behind the scenes**
-- The build story: "I made a synth plugin with an AI assistant."
-- Knob close-ups, the dark and light skin side by side, new-preset teasers.
+- **EU, UK and others charge VAT on digital products at the buyer's country rate.** If your business is **outside the EU**, there is **no minimum threshold**: from your first sale to an EU customer you are expected to register (the "non-Union One Stop Shop", one registration for all 27 countries) and file quarterly. The UK, Norway, Switzerland, Australia, Canada and others have their own rules. The US has sales tax in many states once you pass a sales threshold.
+- **Option A, you handle it (Stripe Tax):** Stripe can calculate and collect the tax at checkout, but you still **register** and **file** in each place. Fine if most sales are in your own country at first.
+- **Option B, a merchant of record (Paddle, Lemon Squeezy, FastSpring):** they are the legal seller, collect and pay all the taxes worldwide, handle refunds and chargebacks, and they also sell by card, Apple Pay and PayPal. They keep a bigger fee (about 5% + 50 cents, in place of Stripe's roughly 3%) and pay you out. For a solo seller with customers in many countries, this is usually the better choice. They also generate licence keys with activation limits you could use in place of this server.
+- **Currency:** Stripe can show local currencies at checkout (Adaptive Pricing). The policies say prices are in USD and the checkout price is what customers pay.
+- **Sanctions:** Stripe and Cloudflare already block sanctioned regions. The International Use Policy tells customers the same.
+- **Business invoices:** EU businesses with a VAT number can ask for an invoice; the policy says to email you.
+- **Records:** keep every receipt and refund. Tax authorities want 6 to 7 years.
 
-**Community**
-- Free preset packs or a "preset of the week".
-- Repost beats other producers make with Lumen and tag them.
-- Ask followers which preset to make next.
+## 6. Domain, email and website
 
-**Launch plan**
-- 2 weeks before: teasers and a "coming soon" countdown.
-- Launch day: Reel plus carousel, link in bio, pinned post.
-- After: a Reel from each beta tester, and weekly posts of 3 Reels, 1 carousel and Stories.
+**Website on lumenaudiovst.com.** The site already has the domain set. In Squarespace Domains > DNS > Custom records, add four `A` records for `@` (`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`) and a `CNAME` for `www` pointing to `officialtoju.github.io`. Delete any old records for `@` and `www`. In GitHub (repo Settings > Pages) tick **Enforce HTTPS** once the check passes.
 
-**Bio idea:** "Synth for late-night R&B | Keys, pads, leads & 808s | VST3 · AU | Free demo ↓"
+**Business email `support@lumenaudiovst.com`.**
 
-Save a few hashtags: #rnbproducer #flstudio #vst #synthplugin #producerlife #beatmaker #musicproduction.
+| Option | Cost per mailbox |
+|---|---|
+| Zoho Mail | free for up to 5 users (web only), Lite about $1 per month |
+| Google Workspace Business Starter | about $7 per month on an annual plan |
+| Microsoft 365 Business Basic | about $7 per month on an annual plan |
+
+Pick one, add the verification (TXT), MX, SPF, DKIM and DMARC records at Squarespace Domains, then create the `support` address. Without these records your mail can land in spam. Add the same domain at resend.com if you want the licence server to email keys.
+
+## 7. Instagram: @lumen.audio
+
+Logos (1080 x 1080): `brand/lumen-logo-profile.png` for the profile picture, plus light, dark and transparent versions.
+
+Bio: **Synth plugin 🎹 Silky keys, wide pads & sliding 808s ↓**
+
+Content ideas:
+- Preset demo Reels (15 seconds each) showing the plugin window: Crystal EP, Honey Lead, 808 Sub Glide.
+- "One chord, five presets."
+- "Honey Lead with the mod wheel."
+- Tutorials: 808 slides, widening keys, pads behind a vocal, "make a beat in FL Studio in 60 seconds with only Lumen".
+- Behind the scenes: the build story, the dark and light skin, teasing new presets.
+- Free preset of the week, repost beats made with Lumen, polls for the next preset.
+- Plan: teasers 2 weeks before, launch-day Reel + carousel + pinned post, then 3 Reels and 1 carousel per week. Send keys to friends first (below), and repost their beats.
+
+**Tester keys for friends:** `licensing/README.md` shows the one command that makes a free key. Revoke them later if you want.
+
+## 8. Things you might be missing
+
+- **Trademark:** "Lumen" is a common name. Search the USPTO (tmsearch.uspto.gov), EUIPO and WIPO databases for software or audio products named Lumen before you spend on branding. A name clash is the most expensive mistake on this list.
+- **Mac notarization:** without Apple's notarization, macOS shows scary warnings or blocks the plugin. It needs an Apple Developer account ($99 per year). Builds are currently signed only with an ad-hoc signature, so customers have to run the `xattr` command. Ask me to add notarization to CI once you have the account.
+- **Windows signing:** unsigned downloads get a SmartScreen warning. Azure Trusted Signing or an OV/EV certificate (about $10 to $500 per year) fixes this.
+- **Business entity, bank and accounting:** use a business bank account, keep books (Wave, QuickBooks, or an accountant), and check whether a sole proprietorship or LLC fits where you live.
+- **Chargebacks:** Stripe charges about $15 per dispute. Fast refunds within the 4-day window avoid most of them.
+- **Support routine:** reply within 2 business days (the policies promise this). Keep a short list of canned answers: install help, resets, refunds.
+- **Updates:** decide whether v1.x updates are free (the Terms say future major versions aren't promised). Put a changelog on the site.
+- **Backups:** export the licence database now and then (`wrangler d1 export lumen-license --remote --output backup.sql`).
+- **Security hygiene:** two-factor authentication on GitHub, Stripe, Cloudflare, Squarespace and your email. Keep the `ADMIN_TOKEN` in a password manager.
+- **Analytics:** none now, which keeps the privacy page simple. If you add some later, update the privacy page and use a cookie-free tool.
+- **Accessibility and language:** the site and plugin are English-only. Say so (done in the International Use Policy) and add languages later if sales come from specific countries.
+
+## 9. Testing report
+
+Everything below runs automatically on every push (GitHub Actions).
+
+**Plugin sound and stability** (`Tools/RenderCheck.cpp`, `Tools/ExtraTests.h`)
+- Silent on load, even with a host sending blocks 16 times larger than announced.
+- 30 combinations of sample rate (22 to 192 kHz) and block size (1 to 4096): no NaN, never above full scale.
+- 150 random patches with random notes, sustain pedal, pitch bend, pressure and all-notes-off.
+- Every preset on every 3rd key at 3 velocities.
+- Every preset fades to silence within 30 seconds after release.
+- Saved projects restore every parameter, the skin and the window size. Damaged saved data is ignored without crashing.
+- Mono output, zero-length blocks and blocks up to 100,000 samples.
+- **CPU:** 12 voices on a heavy preset use about 2% of one core.
+
+**Host compatibility**
+- **pluginval** (the industry-standard plugin validator) at its strictest level (10) on the VST3 on Mac, Windows and Linux.
+- **auval** (Apple's own validator) on the AU used by Logic.
+
+**Licence system**
+- 22 server tests against a real SQLite engine, including 12 activations at once (exactly 2 succeed), Stripe signature and replay checks, duplicate webhooks, refunds, disputes, freeing computers with the purchase email, rate limits, admin access, and malformed input. I also broke the 2-computer rule on purpose to prove the tests catch it.
+- 29 plugin-side checks against a fake server: the 3rd-computer prompt, deactivating, 30-day offline grace, refunds, keys typed by hand, no internet, clean shutdown.
+- In a licensed build: an unlicensed copy fades out after 45 seconds of sound, a licensed copy never does.
+
+**Bugs found and fixed through this testing**
+1. Noise on load in FL Studio: the host sent bigger blocks than announced. Fixed earlier by processing in fixed-size chunks.
+2. pluginval found that the **Mono** and **Ladder** switches were not restored when a project reloaded. Fixed.
+3. Test review found that a saved state could differ for on/off parameters set to an in-between value. The restore now sets every value explicitly.
+
+**What was not tested** (you need to do these):
+- The plugin inside FL Studio, Ableton, Logic and Pro Tools. pluginval covers most host behaviour, but please try Lumen in each DAW you care about.
+- The real Stripe purchase flow, the deployed Cloudflare server, and the plugin's HTTPS call to it. The code is tested against fakes. After you deploy, buy Lumen in Stripe **test mode** (card `4242 4242 4242 4242`), check the key appears on the thank-you page, activate on two computers, and confirm the third shows the prompt. Then refund the test payment and confirm the key stops working.
+- Pro Tools (AAX): not built (needs Avid's SDK and signing).
+
+## 10. Launch day order
+
+1. Deploy the licence server and connect Stripe (section 3).
+2. Test a purchase in test mode, end to end (section 9).
+3. Switch Stripe to live mode, set the Payment Link redirect and terms checkbox (section 4).
+4. Set the GitHub variable `LUMEN_LICENSE_URL`, tag a new version (for example `v2.0.0`), and let CI build the licensed Mac and Windows zips.
+5. Delete the old unlicensed releases (v1.0.0 to v1.5.0) on GitHub.
+6. Point the site at lumenaudiovst.com, check HTTPS.
+7. Post on Instagram.
