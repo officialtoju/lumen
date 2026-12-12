@@ -40,5 +40,18 @@
       });
     }
   });
+  // Instagram video: nothing is requested from Instagram until the visitor presses play.
+  const reel = document.getElementById("reel");
+  if (reel) {
+    reel.querySelector(".reel-play").addEventListener("click", function () {
+      const frame = document.createElement("iframe");
+      frame.src = reel.dataset.embed;
+      frame.title = "Lumen video on Instagram";
+      frame.allow = "encrypted-media; fullscreen; autoplay";
+      frame.setAttribute("allowfullscreen", "");
+      frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+      reel.replaceChildren(frame);
+    });
+  }
   document.getElementById("year").textContent = new Date().getFullYear();
 })();
