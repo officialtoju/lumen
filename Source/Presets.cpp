@@ -287,7 +287,7 @@ const std::vector<Preset>& getFactoryPresets()
             {"velAmp",0},{"wheelVib",0},{"wheelCutoff",0.81f},{"atCutoff",0.47f},
             {"width",0},{"drive",0.3f},{"chorus",0},
             {"delayMix",0.399f},{"delayTime",500},{"delayFb",0.71f},{"delayLoCut",195},{"delayHiCut",7100},
-            {"reverbMix",0f},{"master",-6} } },
+            {"reverbMix",0},{"master",-6} } },
 
         { "Sine Lead", "Leads", {
             {"oscAWave",0},{"oscALevel",1},{"oscBMix",0},{"mono",1},{"glide",0.05f},
@@ -339,25 +339,25 @@ const std::vector<Preset>& getFactoryPresets()
             {"oscAWave",0},{"oscALevel",1},{"oscBMix",0},{"sub",0},{"mono",1},{"glide",0.08f},
             {"cutoff",900},{"res",0},{"fenv",0},{"keyTrack",0},
             {"aA",0.001f},{"aD",2.4f},{"aS",0.6f},{"aR",0.21f},
-            {"width",0},{"drive",0.45f},{"chorus",0},{"reverbMix",0f} } },
+            {"width",0},{"drive",0.45f},{"chorus",0},{"reverbMix",0} } },
 
         { "Sine Bass", "Bass", {
             {"oscAWave",0},{"oscALevel",1},{"oscBWave",1},{"oscBMix",0.2f},{"oscBDetune",0},{"sub",0.3f},
             {"mono",1},{"glide",0.02f},{"cutoff",1200},{"fenv",0},{"keyTrack",0},
             {"aA",0.002f},{"aD",1.0f},{"aS",0.8f},{"aR",0.07f},
-            {"width",0},{"drive",0.2f},{"chorus",0},{"reverbMix",0f} } },
+            {"width",0},{"drive",0.2f},{"chorus",0},{"reverbMix",0} } },
 
         { "Dark Sub", "Bass", {
             {"oscAWave",1},{"oscALevel",0.9f},{"oscBWave",0},{"oscBDetune",0},{"oscBMix",0},{"sub",0.6f},
             {"mono",1},{"cutoff",500},{"res",0.1f},{"fenv",0.2f},
             {"aA",0.002f},{"aD",0.8f},{"aS",0.7f},{"aR",0.087f},{"fD",0.3f},{"fS",0.2f},
-            {"width",0},{"drive",0.3f},{"chorus",0},{"reverbMix",0f} } },
+            {"width",0},{"drive",0.3f},{"chorus",0},{"reverbMix",0} } },
 
         { "Moody Reese", "Bass", {
             {"oscAWave",2},{"oscALevel",0.6f},{"oscBWave",2},{"oscBDetune",18},{"oscBMix",0.85f},{"sub",0.5f},
             {"mono",1},{"cutoff",420},{"res",0.3f},{"fenv",0.35f},
             {"aA",0.004f},{"aD",0.6f},{"aS",0.8f},{"aR",0.07f},{"fD",0.4f},{"fS",0.3f},
-            {"width",0},{"drive",0.5f},{"chorus",0.15f},{"reverbMix",0f} } },
+            {"width",0},{"drive",0.5f},{"chorus",0.15f},{"reverbMix",0} } },
 
         // ---------------- PLUCKS ----------------
         { "Triangle Pluck", "Plucks", {
