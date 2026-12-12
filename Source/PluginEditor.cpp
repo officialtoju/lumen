@@ -339,7 +339,7 @@ void Knob::resized()
 void Knob::paint (juce::Graphics& g)
 {
     g.setColour (findColour (skin::caption));
-    g.setFont (lumenFont (12.0f, juce::Font::bold));
+    g.setFont (lumenFont (11.0f, juce::Font::bold));
     g.drawText (caption.toUpperCase(), getLocalBounds().removeFromTop (16), juce::Justification::centred);
 }
 
@@ -421,19 +421,19 @@ void Panel::resized()
     if (titleComponent != nullptr)
         titleComponent->setBounds (getWidth() - 70, 6, 60, 20);
 
-    auto area = getLocalBounds().reduced (8).withTrimmedTop (22);
+    auto area = getLocalBounds().reduced (6).withTrimmedTop (22);
     if (! choices.isEmpty())
     {
-        auto col = area.removeFromLeft (96);
+        auto col = area.removeFromLeft (90);
         const int h = col.getHeight() / choices.size();
         for (auto* c : choices)
             c->setBounds (col.removeFromTop (h).reduced (0, 2));
-        area.removeFromLeft (8);
+        area.removeFromLeft (4);
     }
     if (knobs.isEmpty()) return;
     const int w = area.getWidth() / knobs.size();
     for (auto* k : knobs)
-        k->setBounds (area.removeFromLeft (w).reduced (2, 0));
+        k->setBounds (area.removeFromLeft (w).reduced (1, 0));
 }
 
 
@@ -670,7 +670,6 @@ LumenView::LumenView (LumenProcessor& p)
     oscPanel.addKnob (new Knob (s, "sub", "Sub"));
     oscPanel.addKnob (new Knob (s, "unison", "Unison"));
     oscPanel.addKnob (new Knob (s, "uniDetune", "Spread"));
-    oscPanel.addKnob (new Knob (s, "glide", "Glide"));
 
     fmPanel.addChoice (new ChoiceBox (s, "fmRatio", "Ratio"));
     fmPanel.addKnob (new Knob (s, "fmLevel", "Level"));
@@ -706,7 +705,8 @@ LumenView::LumenView (LumenProcessor& p)
     motionPanel.addKnob (new Knob (s, "tremRate", "Rate"));
     motionPanel.addKnob (new Knob (s, "chorus", "Chorus"));
 
-    performPanel.addKnob (new Knob (s, "velAmp", "Velocity"));
+    performPanel.addKnob (new Knob (s, "glide", "Glide"));
+    performPanel.addKnob (new Knob (s, "velAmp", "Vel"));
     performPanel.addKnob (new Knob (s, "wheelVib", "Whl Vib"));
     performPanel.addKnob (new Knob (s, "wheelCutoff", "Whl Filt"));
     performPanel.addKnob (new Knob (s, "atCutoff", "AT Filt"));
@@ -1011,7 +1011,7 @@ void LumenView::resized()
     const int rowH = (r.getHeight() - 3 * gap) / 4;
 
     auto row1 = r.removeFromTop (rowH);
-    oscPanel.setBounds (row1.removeFromLeft ((int) ((float) row1.getWidth() * 0.56f)));
+    oscPanel.setBounds (row1.removeFromLeft ((int) ((float) row1.getWidth() * 0.59f)));
     row1.removeFromLeft (gap);
     fmPanel.setBounds (row1);
     r.removeFromTop (gap);

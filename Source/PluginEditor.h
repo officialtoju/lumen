@@ -44,6 +44,12 @@ public:
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override { return lumenFont (13.0f); }
     juce::Font getPopupMenuFont() override { return lumenFont (13.0f); }
+    juce::Label* createSliderTextBox (juce::Slider& s) override
+    {
+        auto* label = LookAndFeel_V4::createSliderTextBox (s);
+        label->setFont (lumenFont (12.5f));   // slightly smaller values so they fit under narrow knobs
+        return label;
+    }
     juce::Font getTextButtonFont (juce::TextButton& b, int height) override
     {
         return b.getProperties().contains ("small") ? lumenFont (11.0f, juce::Font::bold) : LookAndFeel_V4::getTextButtonFont (b, height);
