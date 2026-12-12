@@ -11,6 +11,9 @@ permissions:
   contents: write
 
 jobs:
+  # Builds the plugin for each OS and checks it loads in a host (pluginval).
+  # Licence keys are turned on in the release builds when the repo variable LUMEN_LICENSE_URL is set
+  # (GitHub repo > Settings > Secrets and variables > Actions > Variables). Without it, no key is required.
   build:
     strategy:
       fail-fast: false
@@ -24,6 +27,8 @@ jobs:
             os: ubuntu-22.04
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
+    env:
+      LICENSE_URL: ${{ vars.LUMEN_LICENSE_URL }}
 
     steps:
       - uses: actions/checkout@v4
@@ -34,13 +39,47 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev \
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
-            libxrandr-dev libxrender-dev libfontconfig1-dev libgl1-mesa-dev ninja-build
+            libxrandr-dev libxrender-dev libfontconfig1-dev libgl1-mesa-dev ninja-build xvfb
 
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+        shell: bash
+        run: |
+          ARGS=""
+          if [ -n "$LICENSE_URL" ]; then
+            echo "Licence keys ON, server: $LICENSE_URL"
+            ARGS="-DLUMEN_LICENSING=ON -DLUMEN_LICENSE_URL=$LICENSE_URL"
+          else
+            echo "Licence keys OFF (LUMEN_LICENSE_URL is not set)"
+          fi
+          cmake -B build -DCMAKE_BUILD_TYPE=Release $ARGS
 
       - name: Build
         run: cmake --build build --config Release --parallel 4
+
+      # ---- host compatibility: pluginval loads the plugin the way a DAW does and runs its strictest checks
+      - name: Validate with pluginval
+        shell: bash
+        run: |
+          set -e
+          case "$RUNNER_OS" in
+            Linux)   URL=pluginval_Linux.zip;   BIN=./pluginval ;;
+            macOS)   URL=pluginval_macOS.zip;   BIN=./pluginval.app/Contents/MacOS/pluginval ;;
+            Windows) URL=pluginval_Windows.zip; BIN=./pluginval.exe ;;
+          esac
+          curl -sL -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/$URL"
+          mkdir -p pv && unzip -q pv.zip -d pv
+          OUT=build/Lumen_artefacts; [ -d "$OUT/Release" ] && OUT="$OUT/Release"
+          cd pv
+          PLUGINS="../$OUT/VST3/Lumen.vst3"
+          [ "$RUNNER_OS" = "macOS" ] && PLUGINS="$PLUGINS ../$OUT/AU/Lumen.component"
+          for P in $PLUGINS; do
+            echo "=== pluginval: $P"
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              xvfb-run -a $BIN --strictness-level 10 --validate-in-process --timeout-ms 180000 "$P"
+            else
+              $BIN --strictness-level 10 --validate-in-process --timeout-ms 180000 "$P"
+            fi
+          done
 
       # ---- package ready-to-install zips (done on each OS so bundles keep their permissions)
       - name: Package (macOS)
@@ -51,7 +90,7 @@ jobs:
           mkdir -p pkg/Lumen
           cp -R "$OUT/VST3/Lumen.vst3" "$OUT/AU/Lumen.component" "$OUT/Standalone/Lumen.app" pkg/Lumen/
           for b in pkg/Lumen/*; do codesign --force --deep --sign - "$b"; done
-          cp README.md pkg/Lumen/
+          cp legal/txt/*.txt pkg/Lumen/
           ditto -c -k --keepParent pkg/Lumen Lumen-macOS.zip
 
       - name: Package (Windows)
@@ -62,7 +101,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path pkg/Lumen | Out-Null
           Copy-Item -Recurse "$out/VST3/Lumen.vst3" pkg/Lumen/
           Copy-Item "$out/Standalone/Lumen.exe" pkg/Lumen/
-          Copy-Item README.md pkg/Lumen/
+          Copy-Item legal/txt/*.txt pkg/Lumen/
           Compress-Archive -Path pkg/Lumen -DestinationPath Lumen-Windows.zip
 
       - name: Package (Linux)
@@ -73,7 +112,7 @@ jobs:
           [ -d "$OUT/Release" ] && OUT="$OUT/Release"
           mkdir -p pkg/Lumen
           cp -R "$OUT/VST3/Lumen.vst3" "$OUT/Standalone/Lumen" pkg/Lumen/
-          cp README.md pkg/Lumen/
+          cp legal/txt/*.txt pkg/Lumen/
           (cd pkg && zip -qr ../Lumen-Linux.zip Lumen)
 
       - name: Upload build
@@ -83,7 +122,7 @@ jobs:
           path: Lumen-${{ matrix.name }}.zip
 
   audio-check:
-    name: Audio check + preset demos
+    name: Audio check + stress tests + preset demos
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -97,10 +136,10 @@ jobs:
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUMEN_BUILD_RENDER=ON
           cmake --build build --target LumenRender --parallel 4
-      - name: Silence-on-load and preset render check
+      - name: Silence-on-load, licence flow, stress tests and preset render check
         run: |
           BIN=$(find build -type f -name LumenRender -perm -u+x | head -1)
-          xvfb-run -a "$BIN" demos
+          xvfb-run -a "$BIN" demos | tee audio-check.log
           zip -qr Lumen-Preset-Demos.zip demos/*.wav
       - name: Website assets (UI screenshot + MP3 previews)
         run: |
@@ -115,6 +154,10 @@ jobs:
         with:
           name: Lumen-Preset-Demos
           path: Lumen-Preset-Demos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Audio-Check-Log
+          path: audio-check.log
       - name: Website preview screenshots
         run: |
           cp site-assets/lumen-ui.png site/assets/lumen-ui.png
@@ -128,21 +171,71 @@ jobs:
           name: Lumen-Site-Assets
           path: site-assets
 
+  # The same tests, in a build with licence keys switched on (also screenshots the key panels).
+  licensed-build:
+    name: Licensed build check
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev libfontconfig1-dev libgl1-mesa-dev xvfb fonts-dejavu-core
+      - name: Build with licensing ON
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUMEN_BUILD_RENDER=ON -DLUMEN_LICENSING=ON \
+                -DLUMEN_LICENSE_URL=https://license.example.test
+          cmake --build build --parallel 4
+      - name: Run checks
+        run: |
+          BIN=$(find build -type f -name LumenRender -perm -u+x | head -1)
+          mkdir -p shots
+          xvfb-run -a "$BIN" shots | tee licensed-check.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-License-UI
+          path: |
+            shots/lumen-license-*.png
+            licensed-check.log
+
+  licensing-tests:
+    name: Licence server + legal pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Licence server tests
+        run: cd licensing && npm test
+      - name: Legal pages are in sync with legal/*.md
+        run: |
+          node tools/build-legal.mjs
+          if [ -n "$(git status --porcelain site/legal legal/txt)" ]; then
+            echo "Generated legal files are out of date. Run: node tools/build-legal.mjs, then commit."
+            git status --porcelain site/legal legal/txt
+            exit 1
+          fi
+
   release:
     name: Publish release
-    needs: [build, audio-check]
+    needs: [build, audio-check, licensed-build, licensing-tests]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: Lumen-*
           merge-multiple: true
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/*.zip \
+          # Linux builds are for testing only and are not published.
+          gh release create "${GITHUB_REF_NAME}" dist/Lumen-macOS.zip dist/Lumen-Windows.zip dist/Lumen-Preset-Demos.zip \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Lumen ${GITHUB_REF_NAME}" \
-            --notes "Download **Lumen-Windows.zip** or **Lumen-macOS.zip**, unzip, and copy Lumen.vst3 into your VST3 folder (see README). The Mac zip also includes Lumen.component for Logic. **Lumen-Preset-Demos.zip** has a WAV of every preset."
+            --notes "Download **Lumen-Windows.zip** or **Lumen-macOS.zip**, unzip, and read READ-ME-FIRST.txt. The zips include the license terms, privacy, refund and international use policies. The Mac zip also includes Lumen.component for Logic. **Lumen-Preset-Demos.zip** has a WAV of every preset."

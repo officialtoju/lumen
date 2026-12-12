@@ -4,6 +4,7 @@
 //  2. every preset must render a finite, audible, non-clipping phrase. Each one is saved as a WAV demo.
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
+#include "ExtraTests.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
 
@@ -157,6 +158,14 @@ int main (int argc, char** argv)
             if (! ok) ++failures;
         }
     }
+
+    // ---- 4. licence flow, stress tests (and, in licensed builds, the demo limit)
+    extra::licenseTests();
+    extra::stressTests();
+   #if LUMEN_LICENSING
+    extra::licensedBuildTests (outDir);
+   #endif
+    failures += extra::failures;
 
     std::printf ("%s (%d failure%s)\n", failures == 0 ? "ALL CHECKS PASSED" : "CHECKS FAILED",
                  failures, failures == 1 ? "" : "s");

@@ -4,6 +4,18 @@
 #include <juce_dsp/juce_dsp.h>
 #include "SynthEngine.h"
 #include "Presets.h"
+#include "License.h"
+
+// Build options (set by CMake). Licensing is OFF unless the build turns it on.
+#ifndef LUMEN_LICENSING
+ #define LUMEN_LICENSING 0
+#endif
+#ifndef LUMEN_LICENSE_URL
+ #define LUMEN_LICENSE_URL ""
+#endif
+#ifndef LUMEN_PURCHASE_URL
+ #define LUMEN_PURCHASE_URL "https://buy.stripe.com/00weVecaK02fdpM41q6Ri03"
+#endif
 
 class LumenProcessor : public juce::AudioProcessor
 {
@@ -44,6 +56,10 @@ public:
     std::atomic<int> presetChangeCounter { 0 };
     std::atomic<float> uiScale { 0.78f }; // editor size, saved with the project
     std::atomic<bool> darkSkin { false }; // saved with the project
+    lumen::LicenseManager& getLicense() { return license; }
+    static constexpr double demoSeconds = 45.0; // unlicensed copies go quiet after this much sound
+    // tests can change the licence settings (fake server, temp folder) before a processor is created
+    static inline std::function<void (lumen::LicenseManager::Options&)> licenseOptionsHook;
     static bool loadDefaultSkin();         // last skin the user picked (any project)
     static void saveDefaultSkin (bool dark);
 
@@ -58,6 +74,8 @@ private:
     FxParams readFx() const;
     void processFx (float* l, float* r, int n, const FxParams& fx);
     void clearTails();
+    void applyDemoLimit (juce::AudioBuffer<float>&);
+    static lumen::LicenseManager::Options makeLicenseOptions();
 
     lumen::SynthEngine engine;
     juce::dsp::Chorus<float> chorus;
@@ -66,7 +84,10 @@ private:
     int delayWrite = 0;
     float delayTimeSmoothed = 375.0f, tremPhase = 0.0f;
     float dlyLp[2] {}, dlyHp[2] {};
-    juce::SmoothedValue<float> masterGain;
+    juce::SmoothedValue<float> masterGain, demoGain;
+    juce::int64 demoSamples = 0;
+    bool licenseStarted = false;
+    lumen::LicenseManager license;
     double sr = 44100.0;
     int currentPreset = 0;
 

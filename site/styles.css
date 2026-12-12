@@ -196,3 +196,22 @@ details p { margin: 0 0 20px; color: var(--grey-text); }
 @media (min-width: 861px) and (max-width: 1060px) {
   .features { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* legal pages */
+.legal { padding: 56px 0 72px; }
+.legal h1 { font-size: clamp(32px, 5vw, 48px); letter-spacing: -.03em; line-height: 1.1; margin: 0 0 8px; }
+.legal h2 { font-size: 22px; letter-spacing: -.01em; margin: 40px 0 10px; }
+.legal p, .legal li { color: #3b4a66; font-size: 16.5px; }
+.legal li { margin: 6px 0; }
+.legal ul, .legal ol { padding-left: 22px; }
+.legal strong { color: var(--blue-deep); }
+.legal table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 15.5px; }
+.legal th, .legal td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--grey-line); color: #3b4a66; }
+.legal th { color: var(--blue-deep); }
+.legal-footer { flex-wrap: wrap; gap: 14px 24px; }
+.legal-footer a { margin-left: 0; color: var(--grey-text); }
+.footer-inner .legal-links { margin-left: auto; display: flex; gap: 20px; flex-wrap: wrap; }
+.footer-inner .legal-links a { margin-left: 0; }
+.keybox { background: var(--white); border: 1px solid var(--grey-line); border-radius: var(--radius); padding: 20px 24px; margin: 28px auto 0; max-width: 560px; text-align: center; }
+.keybox code { font-size: 20px; letter-spacing: .06em; word-break: normal; display: inline-block; margin: 8px 0; padding: .35em .7em; }
+.keybox p { margin: 6px 0; color: var(--grey-text); }

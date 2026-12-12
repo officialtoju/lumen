@@ -10,6 +10,22 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(LUMEN_BUILD_RENDER "Build the headless render/audio check tool" OFF)
+# Licence keys: OFF = Lumen works without a key (default). ON = Lumen needs a key (2 computers per key).
+option(LUMEN_LICENSING "Require a licence key to use Lumen" OFF)
+set(LUMEN_LICENSE_URL "" CACHE STRING "Base URL of the licence server (see licensing/README.md)")
+set(LUMEN_PURCHASE_URL "https://buy.stripe.com/00weVecaK02fdpM41q6Ri03" CACHE STRING "Where the plugin sends people to buy a licence")
+if(LUMEN_LICENSING AND LUMEN_LICENSE_URL STREQUAL "")
+    message(WARNING "LUMEN_LICENSING is ON but LUMEN_LICENSE_URL is empty: activation will always fail.")
+endif()
+if(LUMEN_LICENSING)
+    set(LUMEN_LICENSING_VALUE 1)
+else()
+    set(LUMEN_LICENSING_VALUE 0)
+endif()
+set(LUMEN_LICENSE_DEFS
+    LUMEN_LICENSING=${LUMEN_LICENSING_VALUE}
+    LUMEN_LICENSE_URL="${LUMEN_LICENSE_URL}"
+    LUMEN_PURCHASE_URL="${LUMEN_PURCHASE_URL}")
 
 include(FetchContent)
 FetchContent_Declare(JUCE
@@ -32,7 +48,8 @@ endif()
 set(LUMEN_SOURCES
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
-    Source/Presets.cpp)
+    Source/Presets.cpp
+    Source/License.cpp)
 
 juce_add_plugin(Lumen
     COMPANY_NAME "Lumen Audio"
@@ -52,6 +69,7 @@ juce_add_plugin(Lumen
 target_sources(Lumen PRIVATE ${LUMEN_SOURCES})
 
 target_compile_definitions(Lumen PUBLIC
+    ${LUMEN_LICENSE_DEFS}
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
@@ -59,6 +77,7 @@ target_compile_definitions(Lumen PUBLIC
 target_link_libraries(Lumen
     PRIVATE
         juce::juce_audio_utils
+        juce::juce_cryptography
         juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
@@ -69,11 +88,13 @@ if(LUMEN_BUILD_RENDER)
     juce_add_console_app(LumenRender PRODUCT_NAME "LumenRender")
     target_sources(LumenRender PRIVATE Tools/RenderCheck.cpp ${LUMEN_SOURCES})
     target_compile_definitions(LumenRender PRIVATE
+        ${LUMEN_LICENSE_DEFS}
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0)
     target_link_libraries(LumenRender
         PRIVATE
             juce::juce_audio_utils
+            juce::juce_cryptography
             juce::juce_dsp
         PUBLIC
             juce::juce_recommended_config_flags

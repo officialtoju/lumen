@@ -55,6 +55,10 @@ void LumenLookAndFeel::setSkin (bool dark)
     setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
     setColour (juce::ScrollBar::thumbColourId, outline);
+    setColour (juce::TextEditor::backgroundColourId, panelHi);
+    setColour (juce::TextEditor::textColourId, text);
+    setColour (juce::TextEditor::outlineColourId, outline);
+    setColour (juce::TextEditor::focusedOutlineColourId, accent);
 }
 
 void LumenLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos,
@@ -255,6 +259,146 @@ void Panel::resized()
         k->setBounds (area.removeFromLeft (w).reduced (2, 0));
 }
 
+
+//==============================================================================
+LicensePanel::LicensePanel (lumen::LicenseManager& l) : license (l)
+{
+    title.setFont (lumenFont (22.0f, juce::Font::bold));
+    title.setJustificationType (juce::Justification::centred);
+    body.setFont (lumenFont (14.5f));
+    body.setJustificationType (juce::Justification::centred);
+    body.setMinimumHorizontalScale (1.0f);
+    hint.setFont (lumenFont (13.0f));
+    hint.setJustificationType (juce::Justification::centred);
+
+    keyEdit.setFont (lumenFont (17.0f));
+    keyEdit.setJustification (juce::Justification::centred);
+    keyEdit.setTextToShowWhenEmpty ("LUMEN-XXXXX-XXXXX-XXXXX-XXXXX", juce::Colour (0xff8792a6));
+    keyEdit.setInputRestrictions (40, "-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+    keyEdit.onReturnKey = [this] { license.activate (keyEdit.getText()); };
+    emailEdit.setFont (lumenFont (15.0f));
+    emailEdit.setJustification (juce::Justification::centred);
+    emailEdit.setTextToShowWhenEmpty ("The email you bought Lumen with", juce::Colour (0xff8792a6));
+    emailEdit.setInputRestrictions (120);
+
+    primary.setButtonText ("Activate");
+    primary.onClick = [this] { license.activate (keyEdit.getText()); };
+    buy1.setButtonText ("Buy Lumen  \xc2\xb7  $49.99");
+    buy2.setButtonText ("Buy another license  \xc2\xb7  $49.99");
+    buy1.onClick = buy2.onClick = [this] { buy(); };
+    freeBtn.setButtonText ("Free up my computers");
+    freeBtn.onClick = [this] { license.freeUpComputers (emailEdit.getText()); };
+    otherKeyBtn.setButtonText ("Use a different key");
+    otherKeyBtn.onClick = [this] { license.useDifferentKey(); };
+    deactivateBtn.setButtonText ("Deactivate this computer");
+    deactivateBtn.onClick = [this] { license.deactivate(); };
+    closeBtn.onClick = [this] { if (onClose) onClose(); };
+
+    for (auto* c : std::initializer_list<juce::Component*> { &title, &body, &hint, &keyEdit, &emailEdit, &primary, &buy1, &buy2,
+                                                             &freeBtn, &otherKeyBtn, &deactivateBtn, &closeBtn })
+        addChildComponent (c);
+    setInterceptsMouseClicks (true, true);
+}
+
+void LicensePanel::buy()
+{
+    const auto url = license.getPurchaseUrl();
+    if (url.isNotEmpty()) juce::URL (url).launchInDefaultBrowser();
+}
+
+void LicensePanel::refresh()
+{
+    using S = lumen::LicenseState;
+    const auto s = license.getState();
+    const auto msg = license.getMessage();
+
+    const bool entry = s == S::Unlicensed || s == S::Revoked || s == S::Offline;
+    const bool limit = s == S::LimitReached;
+    const bool ok = s == S::Licensed;
+    const bool busy = s == S::Checking;
+
+    title.setText (busy ? "Checking your licence..." : limit ? "Already on " + juce::String (license.getMaxDevices()) + " computers"
+                   : ok ? "Lumen is licensed" : s == S::Revoked ? "Licence switched off"
+                   : s == S::Offline ? "Can't check your licence" : "Activate Lumen", juce::dontSendNotification);
+
+    juce::String text;
+    if (busy) text = "One moment.";
+    else if (limit) text = msg + "\n\nEach licence works on " + juce::String (license.getMaxDevices())
+                         + " computers. To use Lumen on this one, buy another licence, or deactivate Lumen on one of your other computers"
+                           " (open Lumen there, click License, then Deactivate this computer).";
+    else if (ok) text = "Key: " + license.getMaskedKey() + "\nThank you for buying Lumen.";
+    else if (msg.isNotEmpty()) text = msg;
+    else text = "Paste the licence key from your purchase email. One key works on 2 of your computers.";
+    body.setText (text, juce::dontSendNotification);
+    hint.setText (limit ? "Can't reach your other computers? Enter the email you bought with and we'll free them up." : "", juce::dontSendNotification);
+
+    title.setVisible (true); body.setVisible (true);
+    hint.setVisible (limit);
+    keyEdit.setVisible (entry || busy); keyEdit.setEnabled (entry);
+    primary.setVisible (entry || busy); primary.setEnabled (entry);
+    buy1.setVisible (entry);
+    emailEdit.setVisible (limit); freeBtn.setVisible (limit); buy2.setVisible (limit); otherKeyBtn.setVisible (limit);
+    deactivateBtn.setVisible (ok);
+    closeBtn.setVisible (! busy);
+    closeBtn.setButtonText (ok ? "Close" : limit ? "Not now" : "Continue in demo mode");
+
+    for (auto* b : { &primary, &buy2, &freeBtn })
+    {
+        b->setColour (juce::TextButton::buttonColourId, findColour (skin::accent));
+        b->setColour (juce::TextButton::textColourOffId, findColour (skin::onAccent));
+    }
+    resized();
+    repaint();
+}
+
+void LicensePanel::resized()
+{
+    const auto bounds = getLocalBounds();
+    const int w = 480;
+    int h = 28 + 34 + 12;                                     // padding + title + gap
+    const int bodyLines = juce::jmax (2, body.getText().length() / 52 + 1 + body.getText().retainCharacters ("\n").length());
+    const int bodyH = bodyLines * 20 + 6;
+    h += bodyH + 14;
+    if (keyEdit.isVisible()) h += 40 + 12 + 40 + 10;
+    if (buy1.isVisible()) h += 40 + 10;
+    if (hint.isVisible()) h += 36 + 6 + 36 + 10 + 40 + 10 + 40 + 10 + 34 + 10 + 34;
+    if (deactivateBtn.isVisible()) h += 40 + 10;
+    if (closeBtn.isVisible() && ! hint.isVisible()) h += 34 + 10;
+    h += 20;
+    card = juce::Rectangle<int> (w, h).withCentre (bounds.getCentre());
+
+    auto r = card.reduced (28, 28);
+    title.setBounds (r.removeFromTop (34)); r.removeFromTop (12);
+    body.setBounds (r.removeFromTop (bodyH)); r.removeFromTop (14);
+    auto row = [&r] (int height, int gap = 10) { auto x = r.removeFromTop (height); r.removeFromTop (gap); return x; };
+    if (keyEdit.isVisible()) { keyEdit.setBounds (row (40, 12)); primary.setBounds (row (40)); }
+    if (buy1.isVisible()) buy1.setBounds (row (40));
+    if (hint.isVisible())
+    {
+        hint.setBounds (row (36, 6));
+        emailEdit.setBounds (row (36));
+        freeBtn.setBounds (row (40));
+        buy2.setBounds (row (40));
+        otherKeyBtn.setBounds (row (34));
+    }
+    if (deactivateBtn.isVisible()) deactivateBtn.setBounds (row (40));
+    if (closeBtn.isVisible()) closeBtn.setBounds (r.removeFromTop (34));
+}
+
+void LicensePanel::paint (juce::Graphics& g)
+{
+    g.fillAll (findColour (skin::bg).withAlpha (0.9f));
+    auto c = card.toFloat();
+    g.setColour (findColour (skin::shadow).withMultipliedAlpha (2.0f));
+    g.fillRoundedRectangle (c.translated (0.0f, 6.0f), 14.0f);
+    g.setColour (findColour (skin::panel));
+    g.fillRoundedRectangle (c, 14.0f);
+    g.setColour (findColour (skin::outline));
+    g.drawRoundedRectangle (c.reduced (0.5f), 14.0f, 1.0f);
+    g.setColour (findColour (skin::accent));
+    g.fillRoundedRectangle (c.getX() + 28.0f, c.getY() + 14.0f, 40.0f, 4.0f, 2.0f);
+}
+
 //==============================================================================
 LumenView::LumenView (LumenProcessor& p)
     : proc (p),
@@ -361,6 +505,13 @@ LumenView::LumenView (LumenProcessor& p)
 
     rebuildPresetList();
 
+   #if LUMEN_LICENSING
+    licenseButton.onClick = [this] { licensePanel->refresh(); licensePanel->setVisible (true); licensePanel->toFront (false); };
+    addAndMakeVisible (licenseButton);
+    licensePanel = std::make_unique<LicensePanel> (proc.getLicense());
+    licensePanel->onClose = [this] { licensePanel->setVisible (false); };
+    addChildComponent (*licensePanel);
+   #endif
     skinButton.setTooltip ("Switch between the light and dark skin");
     skinButton.onClick = [this] { setDark (skinButton.getToggleState(), true); };
     addAndMakeVisible (skinButton);
@@ -454,6 +605,11 @@ void LumenView::resized()
     masterKnob->setBounds (header.removeFromRight (74).reduced (2, 3));
     sizeBox.setBounds (header.removeFromRight (90).withSizeKeepingCentre (84, 26));
     skinButton.setBounds (header.removeFromRight (62).withSizeKeepingCentre (56, 26));
+    if (licensePanel != nullptr)
+    {
+        licenseButton.setBounds (header.removeFromRight (76).withSizeKeepingCentre (70, 26));
+        licensePanel->setBounds (getLocalBounds());
+    }
 
     auto centre = header.withSizeKeepingCentre (360, 32);
     prevButton.setBounds (centre.removeFromLeft (32));
@@ -563,6 +719,19 @@ void LumenView::stepPreset (int delta)
 
 void LumenView::timerCallback()
 {
+    if (licensePanel != nullptr)
+    {
+        const int rev = proc.getLicense().getRevision();
+        if (rev != lastLicenseRevision)
+        {
+            lastLicenseRevision = rev;
+            const auto st = proc.getLicense().getState();
+            // open by itself when the plugin needs a key, or when a third computer is refused
+            if (! licensePanel->isVisible() && st != lumen::LicenseState::Licensed && st != lumen::LicenseState::Checking)
+            { licensePanel->setVisible (true); licensePanel->toFront (false); }
+            if (licensePanel->isVisible()) licensePanel->refresh();
+        }
+    }
     const int c = proc.presetChangeCounter.load();
     if (c == lastPresetCounter) return;
     lastPresetCounter = c;

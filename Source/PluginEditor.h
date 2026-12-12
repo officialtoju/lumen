@@ -75,6 +75,25 @@ private:
     juce::Component* titleComponent = nullptr;
 };
 
+// Key entry, "already on 2 computers" prompt and licence status. Shown over the interface.
+class LicensePanel : public juce::Component
+{
+public:
+    explicit LicensePanel (lumen::LicenseManager&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void refresh();
+    std::function<void()> onClose;
+private:
+    void buy();
+    lumen::LicenseManager& license;
+    juce::Label title, body, hint;
+    juce::TextEditor keyEdit, emailEdit;
+    juce::TextButton primary, buy1, buy2, freeBtn, otherKeyBtn, deactivateBtn, closeBtn;
+    juce::Rectangle<int> card;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LicensePanel)
+};
+
 // The whole interface, always laid out at its design size. LumenEditor scales it to the window.
 class LumenView : public juce::Component,
                   private juce::ListBoxModel,
@@ -120,6 +139,9 @@ private:
     std::unique_ptr<Knob> masterKnob;
     juce::ComboBox sizeBox;
     juce::ToggleButton skinButton { "DARK" };
+    juce::TextButton licenseButton { "LICENSE" };
+    std::unique_ptr<LicensePanel> licensePanel;
+    int lastLicenseRevision = -1;
     void setDark (bool dark, bool remember);
     void applySkin();
 

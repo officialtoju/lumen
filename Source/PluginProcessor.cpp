@@ -53,10 +53,21 @@ inline float softClip (float x)
 
 LumenProcessor::LumenProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "LUMEN", createLayout())
+      apvts (*this, nullptr, "LUMEN", createLayout()),
+      license (makeLicenseOptions())
 {
     darkSkin = loadDefaultSkin();
     setCurrentProgram (0);
+}
+
+lumen::LicenseManager::Options LumenProcessor::makeLicenseOptions()
+{
+    lumen::LicenseManager::Options o;
+    o.baseUrl = LUMEN_LICENSE_URL;
+    o.purchaseUrl = LUMEN_PURCHASE_URL;
+    o.version = JucePlugin_VersionString;
+    if (licenseOptionsHook) licenseOptionsHook (o);
+    return o;
 }
 
 static juce::PropertiesFile::Options skinSettingsOptions()
@@ -164,6 +175,11 @@ void LumenProcessor::prepareToPlay (double sampleRate, int)
     delayBuffer.setSize (2, (int) (sampleRate * 2.0) + 1);
     delayTimeSmoothed = pv ("delayTime");
     masterGain.reset (sampleRate, 0.05);
+    demoGain.reset (sampleRate, 0.5);
+    demoGain.setCurrentAndTargetValue (1.0f);
+   #if LUMEN_LICENSING
+    if (! licenseStarted) { licenseStarted = true; license.start(); } // checks the saved key; no network unless one is saved
+   #endif
     masterGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (pv ("master")));
     tremPhase = 0.0f;
     clearTails();
@@ -286,9 +302,28 @@ void LumenProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         }
     }
 
+   #if LUMEN_LICENSING
+    applyDemoLimit (buffer);
+   #endif
+
     // events stamped past the end of the block (misbehaving host): still apply them, e.g. note-offs
     for (; it != end; ++it)
         engine.handleMidi ((*it).getMessage(), p);
+}
+
+// Without a valid licence Lumen plays for 45 seconds of sound, then fades out (reload the project for another go).
+void LumenProcessor::applyDemoLimit (juce::AudioBuffer<float>& buffer)
+{
+    const int n = buffer.getNumSamples();
+    const bool usable = license.isUsable();
+    if (! usable && buffer.getMagnitude (0, n) > 1.0e-4f) demoSamples += n;
+    demoGain.setTargetValue ((! usable && (double) demoSamples > sr * demoSeconds) ? 0.0f : 1.0f);
+    if (! demoGain.isSmoothing() && demoGain.getTargetValue() == 1.0f) return;
+    for (int i = 0; i < n; ++i)
+    {
+        const float g = demoGain.getNextValue();
+        for (int c = 0; c < buffer.getNumChannels(); ++c) buffer.getWritePointer (c)[i] *= g;
+    }
 }
 
 void LumenProcessor::processFx (float* l, float* r, int n, const FxParams& fx)
