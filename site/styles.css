@@ -239,3 +239,10 @@ details p { margin: 0 0 20px; color: var(--grey-text); }
 .dl-card.detected { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.15), 0 20px 36px -22px rgba(37,99,235,.7); }
 .dl-card.detected .dl-badge { display: block; }
 @media (max-width: 640px) { .downloads { grid-template-columns: 1fr; } }
+
+/* skins gallery */
+.skins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 34px; }
+.skins figure { margin: 0; }
+.skins img { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--grey-line); box-shadow: 0 24px 50px -30px rgba(15,23,42,.5); }
+.skins figcaption { margin-top: 10px; text-align: center; color: var(--grey-text); font-size: 14px; font-weight: 500; }
+@media (max-width: 760px) { .skins { grid-template-columns: 1fr; } }

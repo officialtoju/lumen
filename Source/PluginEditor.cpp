@@ -743,6 +743,8 @@ LumenView::LumenView (LumenProcessor& p)
     licenseButton.getProperties().set ("sec", skin::SecLfo);
     skinButton.getProperties().set ("sec", skin::SecFx);
     glowButton.getProperties().set ("sec", skin::SecOsc);
+    glowButton.getProperties().set ("small", true);
+    licenseButton.getProperties().set ("small", true);
     glowButton.setTooltip ("Ambient glow skin: colour-coded LED lighting behind every knob and key");
     glowButton.onClick = [this] { showGlowMenu(); };
     addAndMakeVisible (glowButton);

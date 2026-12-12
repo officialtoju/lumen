@@ -44,6 +44,10 @@ public:
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override { return lumenFont (13.0f); }
     juce::Font getPopupMenuFont() override { return lumenFont (13.0f); }
+    juce::Font getTextButtonFont (juce::TextButton& b, int height) override
+    {
+        return b.getProperties().contains ("small") ? lumenFont (11.0f, juce::Font::bold) : LookAndFeel_V4::getTextButtonFont (b, height);
+    }
 private:
     bool darkMode = false;
     int glow = skin::GlowOff;
