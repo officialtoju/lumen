@@ -22,8 +22,9 @@ This page explains what data Lumen Audio ("we") collects when you visit our webs
 - Your email address and what you write to us.
 
 **When you visit the website**
-- Our site has no tracking, advertising or analytics cookies.
+- Our site itself has no tracking, advertising or analytics cookies.
 - The page loads its font from Google Fonts, and downloads come from GitHub. Both providers see your IP address when they send you those files.
+- The home page has an Instagram video. It only loads **after you press play**. If you do, Instagram (Meta) receives your IP address and may set its own cookies, under its own privacy policy.
 
 **Lumen does not collect** your music, projects, audio, MIDI, file names or anything else about what you do in your DAW.
 
@@ -45,6 +46,7 @@ We share data only with companies that help us run the business, and only what t
 - **Our email provider** sends your licence key and support emails.
 - **GitHub** hosts this website and the Lumen downloads.
 - **Google Fonts** provides the website's font.
+- **Instagram (Meta)** shows the embedded video, but only if you press play.
 - **Authorities and tax bodies**, when the law requires it.
 - **A buyer of our business**, if we are ever sold. Your data would stay subject to this policy.
 
