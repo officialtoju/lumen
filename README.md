@@ -1,17 +1,22 @@
-# Velvet
+# Lumen
 
-Velvet is a polyphonic synth plugin for moody, late-night R&B production: soft keys, wide pads, gliding 808s, airy leads and plucks. It's built with [JUCE](https://juce.com).
+Lumen is a polyphonic synth plugin for moody, late-night R&B production. It covers FM electric pianos, glassy bells, wide pads, smooth sine and triangle leads, and gliding 808s. It's built with [JUCE](https://juce.com).
 
 ## Sound engine
 
-- 12 voices, plus a **Mono** mode with legato glide (good for 808 slides)
-- Two band-limited oscillators (sine, triangle, saw, square) with detune, plus a sub oscillator
-- A resonant low-pass filter with soft saturation, envelope amount, key tracking and velocity response
-- Separate amp and filter ADSR envelopes
-- An LFO that can modulate the filter and the pitch (vibrato)
-- Effects: drive, chorus, ping-pong delay, reverb, master level with a soft limiter
-- 14 factory presets in Keys, Pads, Bass, Leads and Plucks. DAWs also see them as host programs.
-- Sustain pedal and pitch bend (±2 semitones)
+- 12 voices, plus a **Mono** mode with legato glide for leads and 808 slides
+- Two band-limited oscillators (sine, triangle, saw, square). Osc B has its own level, octave (-2 to +2) and detune. There is also a sub oscillator.
+- **FM / Tine** layer for electric pianos and bells: a carrier/modulator pair with selectable ratio (0.5 to 14), index and decay, plus a separate "tine" for the bright attack of a tine EP. Harder playing gives a brighter sound, and high notes decay faster, like a real EP.
+- A clean resonant low-pass filter with envelope amount, key tracking and velocity response
+- A 24 dB ladder filter mode (the **LADDER** switch on the filter panel)
+- Separate amp and filter ADSR envelopes. Default releases are short so notes stop soon after you let go.
+- An LFO with a **Delay** fade-in for natural vibrato on leads. The mod wheel also adds vibrato.
+- Motion: stereo voice spread (**Width**), stereo **Tremolo**/auto-pan, and chorus
+- Effects: drive, ping-pong delay with low/high cut on the repeats, reverb, and a master level with a transparent soft clipper
+- 30 factory presets in Keys, Bells, Pads, Leads, Bass and Plucks. DAWs also see them as host programs.
+- Sustain pedal, pitch bend (±2 semitones), mod wheel and aftertouch. The **Performance** panel sets velocity response and how much the mod wheel and aftertouch move vibrato and the filter.
+- A resizable window, from 60% to 150% of the design size, plus a Size menu (Small, Medium, Large)
+- A **light and dark skin**. The **DARK** button in the header switches them, and Lumen remembers your choice.
 
 ## Formats and DAWs
 
@@ -19,15 +24,29 @@ Velvet is a polyphonic synth plugin for moody, late-night R&B production: soft k
 |---|---|---|
 | FL Studio | VST3 | Windows and macOS |
 | Ableton Live | VST3 / AU | Windows and macOS |
-| Logic Pro | AU | macOS, built automatically on Mac |
+| Logic Pro | AU | macOS |
 | Pro Tools | AAX | Needs the Avid AAX SDK and Avid signing (see below) |
 
-## Getting the plugin
+## Download
 
-### Easiest: GitHub Actions
-Push this folder to a GitHub repo. The workflow in `.github/workflows/build.yml` builds macOS (VST3 + AU, universal arm64/x86_64), Windows (VST3) and Linux. Download the files from the **Artifacts** section of the workflow run.
+Get the latest zip from the repo's **Releases** page. **Lumen-Preset-Demos.zip** has a WAV of every preset, so you can hear them before installing.
 
-### Build locally
+### Install
+- **macOS VST3 (FL Studio, Ableton):** copy `Lumen.vst3` to `~/Library/Audio/Plug-Ins/VST3/`
+- **macOS AU (Logic):** copy `Lumen.component` to `~/Library/Audio/Plug-Ins/Components/`, then restart Logic.
+- **Windows VST3:** copy `Lumen.vst3` to `C:\Program Files\Common Files\VST3\`
+
+Unsigned builds on macOS: if Gatekeeper blocks the plugin, run
+`xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Lumen.vst3`. Do the same for `Lumen.component` and `Lumen.app`.
+
+In FL Studio, go to **Options → Manage plugins → Find installed plugins**. Lumen appears as an instrument from "Lumen Audio".
+
+Lumen used to be called Velvet. If you installed Velvet, delete `Velvet.vst3` and `Velvet.component`. Lumen is a separate plugin, so old projects that used Velvet keep pointing at Velvet.
+
+### Use without a DAW
+Run `Lumen.app` (Mac) or `Lumen.exe` (Windows). Set your audio output under **Options → Audio/MIDI Settings**.
+
+## Build it yourself
 You need CMake 3.22+ and a C++17 compiler (Xcode on Mac, Visual Studio 2022 on Windows). CMake downloads JUCE automatically.
 
 ```bash
@@ -35,32 +54,31 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-The plugins end up in `build/Velvet_artefacts/Release/`.
+The plugins end up in `build/Lumen_artefacts/Release/`.
 
-### Install
-- **macOS VST3:** copy `Velvet.vst3` to `~/Library/Audio/Plug-Ins/VST3/`
-- **macOS AU (Logic):** copy `Velvet.component` to `~/Library/Audio/Plug-Ins/Components/`, then restart Logic. If Logic says the plugin is unverified, run `auval -v aumu Vl01 Vlvt` in Terminal.
-- **Windows VST3:** copy `Velvet.vst3` to `C:\Program Files\Common Files\VST3\`
-
-Rescan plugins in your DAW. Velvet shows up as an instrument from "Velvet Audio".
-
-> Unsigned builds on macOS: if Gatekeeper blocks the plugin, run
-> `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Velvet.vst3` (and do the same for the `.component`).
+The CI workflow (`.github/workflows/build.yml`) builds macOS (universal arm64/x86_64), Windows and Linux. It also runs `Tools/RenderCheck.cpp`, which confirms that a freshly loaded plugin is silent even when the host sends larger blocks than it announced, and renders a demo WAV of each preset. Pushing a `v*` tag publishes a release.
 
 ### Pro Tools (AAX)
-Avid doesn't let AAX be built without its SDK:
 1. Create a free Avid developer account and download the AAX SDK.
 2. Build with `cmake -B build -DAAX_SDK_PATH=/path/to/aax-sdk`.
-3. Pro Tools only loads signed AAX plugins. Ask Avid for PACE/iLok signing tools, or use a Pro Tools Developer build for testing.
+3. Pro Tools only loads signed AAX plugins, which needs Avid's PACE/iLok signing tools.
 
 ## Project layout
 
 ```
 Source/
-  SynthEngine.h       oscillators, filter, voices, voice allocation (real-time safe)
+  SynthEngine.h       oscillators, FM/tine, filter, voices, voice allocation (real-time safe)
   PluginProcessor.*   parameters, MIDI, FX chain, presets/state
   PluginEditor.*      UI: look-and-feel, preset browser, knob panels, keyboard
   Presets.*           factory presets (overrides on top of parameter defaults)
+Tools/
+  RenderCheck.cpp     headless audio check + preset demo renderer (CI)
 ```
 
 To add a preset, add an entry to `Source/Presets.cpp`. Any parameter you leave out uses its default value.
+
+## Website
+`site/` is a static landing page (`index.html`, `styles.css`, `app.js`, plus `assets/` with the UI screenshot and MP3 previews). It has no build step, so any static host works, such as GitHub Pages, Netlify or Vercel. The download buttons link to the latest GitHub release.
+
+## Brand and launch
+`brand/` has the logo artwork (`logo.html` plus rendered PNGs). `docs/LAUNCH.md` covers the domain, business email, payments and Instagram plan.

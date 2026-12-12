@@ -1,0 +1,272 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handle, generateKey, sha256Hex, verifyStripeSignature } from "../src/worker.js";
+import { makeDb } from "./d1-shim.mjs";
+
+const NOW = 1_800_000_000;
+const SECRET = "whsec_test_secret";
+const device = (n) => String(n).padStart(2, "0").repeat(32); // 64 hex chars
+
+function setup(extra = {}) {
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { sent.push({ url, init }); return new Response("{}", { status: 200 }); };
+  const env = {
+    DB: makeDb(), MAX_DEVICES: "2", PURCHASE_URL: "https://buy.example/lumen",
+    STRIPE_WEBHOOK_SECRET: SECRET, ADMIN_TOKEN: "admin-secret", RESEND_API_KEY: "re_test",
+    ALLOWED_ORIGINS: "https://lumenaudiovst.com", ...extra,
+  };
+  const call = async (method, path, body, headers = {}, at = NOW) => {
+    const init = { method, headers: { "Content-Type": "application/json", ...headers } };
+    if (body !== undefined) init.body = typeof body === "string" ? body : JSON.stringify(body);
+    const res = await handle(new Request("https://lic.test" + path, init), env, {}, at);
+    return { status: res.status, body: await res.json().catch(() => null), headers: res.headers };
+  };
+  const admin = (method, path, body) => call(method, path, body, { Authorization: "Bearer admin-secret" });
+  const newKey = async (email = "buyer@example.com") => (await admin("POST", "/admin/create", { email })).body.key;
+  return { env, call, admin, newKey, sent, restore: () => { globalThis.fetch = realFetch; } };
+}
+
+async function stripeEvent(env, call, event, at = NOW, secret = SECRET) {
+  const raw = JSON.stringify(event);
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${at}.${raw}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return call("POST", "/webhook/stripe", raw, { "Stripe-Signature": `t=${at},v1=${sig}` }, at);
+}
+const paidSession = (id = "cs_test_abc1234567", pi = "pi_1", email = "Buyer@Example.com") => ({
+  id: "evt_" + id, type: "checkout.session.completed",
+  data: { object: { id, payment_status: "paid", payment_intent: pi, customer_details: { email } } },
+});
+
+test("keys have the right format and are unique", async () => {
+  const keys = new Set(Array.from({ length: 500 }, generateKey));
+  assert.equal(keys.size, 500);
+  for (const k of keys) assert.match(k, /^LUMEN(-[A-HJ-NP-Z2-9]{5}){4}$/);
+});
+
+test("two computers can activate; the third is refused with a purchase link", async () => {
+  const t = setup(); const key = await t.newKey();
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(1), platform: "Mac", version: "1.5" })).body.devicesUsed, 1);
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(2), platform: "Windows", version: "1.5" })).body.devicesUsed, 2);
+  const third = await t.call("POST", "/v1/activate", { key, deviceId: device(3), platform: "Mac", version: "1.5" });
+  assert.equal(third.status, 409);
+  assert.equal(third.body.error, "device_limit");
+  assert.equal(third.body.maxDevices, 2);
+  assert.equal(third.body.purchaseUrl, "https://buy.example/lumen");
+  assert.equal(third.body.devices.length, 2);
+  assert.ok(!JSON.stringify(third.body).includes(device(1)), "must not leak other computers' ids");
+  t.restore();
+});
+
+test("re-activating the same computer does not use another slot", async () => {
+  const t = setup(); const key = await t.newKey();
+  for (let i = 0; i < 5; i++) assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(1) })).body.devicesUsed, 1);
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(2) })).status, 200);
+  t.restore();
+});
+
+test("parallel activations can never exceed the limit", async () => {
+  const t = setup(); const key = await t.newKey();
+  const results = await Promise.all(Array.from({ length: 12 }, (_, i) => t.call("POST", "/v1/activate", { key, deviceId: device(i + 1) })));
+  assert.equal(results.filter((r) => r.status === 200).length, 2);
+  assert.equal(results.filter((r) => r.status === 409).length, 10);
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM devices").get().n, 2);
+  t.restore();
+});
+
+test("deactivating frees a slot", async () => {
+  const t = setup(); const key = await t.newKey();
+  await t.call("POST", "/v1/activate", { key, deviceId: device(1) });
+  await t.call("POST", "/v1/activate", { key, deviceId: device(2) });
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(3) })).status, 409);
+  assert.equal((await t.call("POST", "/v1/deactivate", { key, deviceId: device(1) })).status, 200);
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(3) })).status, 200);
+  t.restore();
+});
+
+test("validate: activated computer passes, unknown computer is told to activate", async () => {
+  const t = setup(); const key = await t.newKey();
+  await t.call("POST", "/v1/activate", { key, deviceId: device(1) });
+  assert.equal((await t.call("POST", "/v1/validate", { key, deviceId: device(1) })).status, 200);
+  const other = await t.call("POST", "/v1/validate", { key, deviceId: device(9) });
+  assert.equal(other.status, 404); assert.equal(other.body.error, "not_activated");
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM devices").get().n, 1, "validate must not add a computer");
+  t.restore();
+});
+
+test("bad input is rejected cleanly", async () => {
+  const t = setup(); const key = await t.newKey();
+  assert.equal((await t.call("POST", "/v1/activate", "not json")).body.error, "bad_json");
+  assert.equal((await t.call("POST", "/v1/activate", "[1,2]")).body.error, "bad_json");
+  assert.equal((await t.call("POST", "/v1/activate", { key: "nope", deviceId: device(1) })).body.error, "invalid_key");
+  assert.equal((await t.call("POST", "/v1/activate", { key: "LUMEN-AAAAA-AAAAA-AAAAA-AAAAA", deviceId: device(1) })).body.error, "invalid_key");
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: "short" })).body.error, "bad_device");
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(1), platform: "x".repeat(5000) })).status, 413);
+  assert.equal((await t.call("POST", "/v1/activate", { key: { $ne: 1 }, deviceId: device(1) })).body.error, "invalid_key");
+  assert.equal((await t.call("POST", "/v1/activate", { key: "' OR 1=1 --", deviceId: device(1) })).body.error, "invalid_key");
+  assert.equal((await t.call("GET", "/v1/activate")).status, 404);
+  assert.equal((await t.call("POST", "/nope", {})).status, 404);
+  t.restore();
+});
+
+test("keys are accepted in lower case and with spaces around them", async () => {
+  const t = setup(); const key = await t.newKey();
+  assert.equal((await t.call("POST", "/v1/activate", { key: `  ${key.toLowerCase()} `, deviceId: device(1) })).status, 200);
+  t.restore();
+});
+
+test("the database never stores the key itself", async () => {
+  const t = setup(); const key = await t.newKey();
+  const rows = JSON.stringify(t.env.DB.raw.prepare("SELECT * FROM licenses").all());
+  assert.ok(!rows.includes(key));
+  assert.ok(rows.includes(await sha256Hex(key)));
+  t.restore();
+});
+
+test("Stripe signature checks", async () => {
+  const body = '{"a":1}';
+  const mk = async (t, secret = SECRET) => {
+    const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(`${t}.${body}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+  assert.equal(await verifyStripeSignature(body, `t=${NOW},v1=${await mk(NOW)}`, SECRET, NOW), true);
+  assert.equal(await verifyStripeSignature(body, `t=${NOW},v1=${await mk(NOW, "wrong")}`, SECRET, NOW), false, "wrong secret");
+  assert.equal(await verifyStripeSignature(body + " ", `t=${NOW},v1=${await mk(NOW)}`, SECRET, NOW), false, "tampered body");
+  assert.equal(await verifyStripeSignature(body, `t=${NOW - 1000},v1=${await mk(NOW - 1000)}`, SECRET, NOW), false, "replay outside tolerance");
+  assert.equal(await verifyStripeSignature(body, `t=${NOW},v1=${await mk(NOW)},v1=deadbeef`, SECRET, NOW), true, "any matching v1");
+  assert.equal(await verifyStripeSignature(body, "", SECRET, NOW), false);
+  assert.equal(await verifyStripeSignature(body, `t=${NOW},v1=${await mk(NOW)}`, "", NOW), false, "no secret configured");
+});
+
+test("webhook with a bad signature is rejected and creates nothing", async () => {
+  const t = setup();
+  const res = await stripeEvent(t.env, t.call, paidSession(), NOW, "whsec_other");
+  assert.equal(res.status, 400);
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM licenses").get().n, 0);
+  t.restore();
+});
+
+test("a paid checkout creates one key, emails it, and the thank-you page can fetch it", async () => {
+  const t = setup();
+  const res = await stripeEvent(t.env, t.call, paidSession());
+  assert.equal(res.status, 200); assert.equal(res.body.created, true);
+  assert.equal(t.sent.length, 1);
+  const payload = JSON.parse(t.sent[0].init.body);
+  assert.deepEqual(payload.to, ["Buyer@Example.com"]);
+  const emailedKey = payload.text.match(/LUMEN(-[A-Z0-9]{5}){4}/)[0];
+  const got = await t.call("GET", "/v1/session-key?session_id=cs_test_abc1234567");
+  assert.equal(got.body.key, emailedKey);
+  assert.equal((await t.call("POST", "/v1/activate", { key: emailedKey, deviceId: device(1) })).status, 200);
+  assert.equal(t.env.DB.raw.prepare("SELECT email FROM licenses").get().email, "buyer@example.com");
+  t.restore();
+});
+
+test("duplicate Stripe events and re-sent sessions do not create a second key", async () => {
+  const t = setup();
+  await stripeEvent(t.env, t.call, paidSession());
+  assert.equal((await stripeEvent(t.env, t.call, paidSession())).body.duplicate, true);
+  const again = paidSession(); again.id = "evt_other_id";
+  assert.equal((await stripeEvent(t.env, t.call, again)).body.duplicate, true);
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM licenses").get().n, 1);
+  assert.equal(t.sent.length, 1);
+  t.restore();
+});
+
+test("unpaid checkout sessions get no key", async () => {
+  const t = setup();
+  const ev = paidSession(); ev.data.object.payment_status = "unpaid";
+  assert.equal((await stripeEvent(t.env, t.call, ev)).body.ignored, "unpaid");
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM licenses").get().n, 0);
+  t.restore();
+});
+
+test("the temporary key copy expires after 24 hours", async () => {
+  const t = setup();
+  await stripeEvent(t.env, t.call, paidSession());
+  assert.equal((await t.call("GET", "/v1/session-key?session_id=cs_test_abc1234567", undefined, {}, NOW + 3600)).status, 200);
+  assert.equal((await t.call("GET", "/v1/session-key?session_id=cs_test_abc1234567", undefined, {}, NOW + 86401)).status, 404);
+  assert.equal((await t.call("GET", "/v1/session-key?session_id=bad")).status, 400);
+  t.restore();
+});
+
+test("a full refund switches the licence off; a partial refund does not", async () => {
+  const t = setup();
+  await stripeEvent(t.env, t.call, paidSession());
+  const key = (await t.call("GET", "/v1/session-key?session_id=cs_test_abc1234567")).body.key;
+  await t.call("POST", "/v1/activate", { key, deviceId: device(1) });
+  await stripeEvent(t.env, t.call, { id: "evt_r1", type: "charge.refunded", data: { object: { payment_intent: "pi_1", refunded: false } } });
+  assert.equal((await t.call("POST", "/v1/validate", { key, deviceId: device(1) })).status, 200, "partial refund keeps licence");
+  await stripeEvent(t.env, t.call, { id: "evt_r2", type: "charge.refunded", data: { object: { payment_intent: "pi_1", refunded: true } } });
+  const after = await t.call("POST", "/v1/validate", { key, deviceId: device(1) });
+  assert.equal(after.status, 403); assert.equal(after.body.error, "refunded");
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(2) })).body.error, "refunded");
+  t.restore();
+});
+
+test("disputes switch the licence off, and winning one switches it back on", async () => {
+  const t = setup();
+  await stripeEvent(t.env, t.call, paidSession());
+  const key = (await t.call("GET", "/v1/session-key?session_id=cs_test_abc1234567")).body.key;
+  await stripeEvent(t.env, t.call, { id: "evt_d1", type: "charge.dispute.created", data: { object: { payment_intent: "pi_1" } } });
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(1) })).status, 403);
+  await stripeEvent(t.env, t.call, { id: "evt_d2", type: "charge.dispute.closed", data: { object: { payment_intent: "pi_1", status: "won" } } });
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(1) })).status, 200);
+  t.restore();
+});
+
+test("owner can free all computers with the purchase email, at most 3 times per 30 days", async () => {
+  const t = setup(); const key = await t.newKey("owner@example.com");
+  await t.call("POST", "/v1/activate", { key, deviceId: device(1) });
+  await t.call("POST", "/v1/activate", { key, deviceId: device(2) });
+  assert.equal((await t.call("POST", "/v1/reset-devices", { key, email: "sharer@example.com" })).body.error, "email_mismatch");
+  assert.equal((await t.call("POST", "/v1/reset-devices", { key })).body.error, "email_mismatch");
+  assert.equal((await t.call("POST", "/v1/reset-devices", { key, email: " Owner@Example.com " })).status, 200);
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM devices").get().n, 0);
+  for (let i = 0; i < 2; i++) assert.equal((await t.call("POST", "/v1/reset-devices", { key, email: "owner@example.com" })).status, 200);
+  assert.equal((await t.call("POST", "/v1/reset-devices", { key, email: "owner@example.com" })).status, 429);
+  assert.equal((await t.call("POST", "/v1/reset-devices", { key, email: "owner@example.com" }, {}, NOW + 31 * 86400)).status, 200, "allowed again after 30 days");
+  t.restore();
+});
+
+test("admin routes need the token", async () => {
+  const t = setup();
+  assert.equal((await t.call("POST", "/admin/create", { email: "a@b.co" })).status, 401);
+  assert.equal((await t.call("POST", "/admin/create", { email: "a@b.co" }, { Authorization: "Bearer wrong" })).status, 401);
+  const noToken = setup({ ADMIN_TOKEN: "" });
+  assert.equal((await noToken.call("POST", "/admin/create", { email: "a@b.co" }, { Authorization: "Bearer " })).status, 401, "unset token must not allow empty bearer");
+  t.restore(); noToken.restore();
+});
+
+test("admin can create tester keys, look them up, reset and revoke", async () => {
+  const t = setup(); const key = await t.newKey("friend@example.com");
+  await t.call("POST", "/v1/activate", { key, deviceId: device(1) });
+  const look = await t.admin("GET", "/admin/lookup?email=friend@example.com");
+  assert.equal(look.body.licenses.length, 1); assert.equal(look.body.licenses[0].devices, 1);
+  assert.ok(!JSON.stringify(look.body).includes(key));
+  assert.equal((await t.admin("POST", "/admin/reset", { key })).body.changed, 1);
+  assert.equal((await t.admin("POST", "/admin/revoke", { email: "friend@example.com" })).body.changed, 1);
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(1) })).body.error, "revoked");
+  const five = await t.admin("POST", "/admin/create", { email: "studio@example.com", maxDevices: 5 });
+  for (let i = 1; i <= 5; i++) assert.equal((await t.call("POST", "/v1/activate", { key: five.body.key, deviceId: device(i) })).status, 200);
+  assert.equal((await t.call("POST", "/v1/activate", { key: five.body.key, deviceId: device(6) })).status, 409);
+  t.restore();
+});
+
+test("CORS only for the website's origins", async () => {
+  const t = setup();
+  const ok = await t.call("GET", "/health", undefined, { Origin: "https://lumenaudiovst.com" });
+  assert.equal(ok.headers.get("Access-Control-Allow-Origin"), "https://lumenaudiovst.com");
+  const bad = await t.call("GET", "/health", undefined, { Origin: "https://evil.example" });
+  assert.equal(bad.headers.get("Access-Control-Allow-Origin"), null);
+  assert.equal((await t.call("OPTIONS", "/v1/activate", undefined, { Origin: "https://lumenaudiovst.com" })).status, 204);
+  t.restore();
+});
+
+test("country is recorded but the IP address is not", async () => {
+  const t = setup(); const key = await t.newKey();
+  await t.call("POST", "/v1/activate", { key, deviceId: device(1) }, { "CF-IPCountry": "DE", "CF-Connecting-IP": "203.0.113.9" });
+  const row = t.env.DB.raw.prepare("SELECT * FROM devices").get();
+  assert.equal(row.country, "DE");
+  assert.ok(!JSON.stringify(row).includes("203.0.113.9"));
+  t.restore();
+});

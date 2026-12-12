@@ -1,121 +1,252 @@
 #include "Presets.h"
 
-// Wave: 0 sine, 1 triangle, 2 saw, 3 square
-// Times are in seconds, detune in cents, everything else 0..1 (cutoff in Hz, fenv -1..1).
-namespace velvet
+// Values use real units: waves 0 sine, 1 triangle, 2 saw, 3 square; times in seconds;
+// detune in cents; oscBOct in octaves; cutoff in Hz; fenv -1..1; everything else 0..1.
+// fmRatio is an index into: 0.5, 1, 2, 3, 3.5, 4, 5, 7, 9, 14
+// Anything not listed uses the parameter's default (see PluginProcessor.cpp).
+namespace lumen
 {
+const juce::StringArray& getPresetCategories()
+{
+    static const juce::StringArray cats { "All", "Keys", "Bells", "Pads", "Leads", "Bass", "Plucks" };
+    return cats;
+}
+
 const std::vector<Preset>& getFactoryPresets()
 {
     static const std::vector<Preset> presets =
     {
-        // ---------------- KEYS ----------------
+        // ---------------- KEYS (FM electric pianos) ----------------
+        { "Crystal EP", "Keys", {
+            {"oscALevel",0},{"oscBWave",0},{"oscBMix",0.18f},{"oscBOct",2},{"oscBDetune",3},
+            {"fmLevel",1},{"fmRatio",1},{"fmIndex",0.45f},{"fmDecay",1.4f},{"fmTine",0.65f},
+            {"cutoff",9000},{"res",0.05f},{"fenv",0.1f},{"keyTrack",0.2f},
+            {"aA",0.002f},{"aD",3.5f},{"aS",0.15f},{"aR",0.245f},{"fD",1.0f},{"fS",0.5f},
+            {"width",0.5f},{"tremDepth",0.15f},{"tremRate",3.5f},{"drive",0.05f},{"chorus",0.55f},
+            {"delayMix",0.12f},{"delayTime",375},{"delayFb",0.3f},{"reverbMix",0.35f},{"reverbSize",0.7f} } },
+
+        { "JV Stage EP", "Keys", {
+            {"oscALevel",0},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",1},{"fmIndex",0.35f},{"fmDecay",1.0f},{"fmTine",0.45f},
+            {"cutoff",6000},{"fenv",0.15f},{"keyTrack",0.25f},
+            {"aA",0.002f},{"aD",3.0f},{"aS",0.2f},{"aR",0.175f},{"fD",0.8f},{"fS",0.4f},
+            {"width",0.4f},{"tremDepth",0.35f},{"tremRate",4.2f},{"drive",0.15f},{"chorus",0.4f},
+            {"reverbMix",0.25f},{"reverbSize",0.6f} } },
+
+        { "Tine EP", "Keys", {
+            {"oscALevel",0},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",1},{"fmIndex",0.55f},{"fmDecay",0.8f},{"fmTine",0.9f},
+            {"cutoff",12000},{"fenv",0},{"keyTrack",0},
+            {"aA",0.001f},{"aD",2.5f},{"aS",0.1f},{"aR",0.158f},
+            {"width",0.45f},{"drive",0.05f},{"chorus",0.5f},{"reverbMix",0.3f},{"reverbSize",0.65f} } },
+
+        { "Dyno EP", "Keys", {
+            {"oscALevel",0},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",1},{"fmIndex",0.65f},{"fmDecay",0.5f},{"fmTine",1.0f},
+            {"cutoff",10000},{"fenv",0},{"keyTrack",0},
+            {"aA",0.001f},{"aD",2.2f},{"aS",0.12f},{"aR",0.14f},
+            {"width",0.5f},{"tremDepth",0.45f},{"tremRate",5.5f},{"drive",0.3f},{"chorus",0.25f},
+            {"delayMix",0.15f},{"delayTime",375},{"delayFb",0.3f},{"reverbMix",0.2f} } },
+
         { "Late Night Rhodes", "Keys", {
-            {"oscAWave",1},{"oscBWave",0},{"oscBDetune",6},{"oscBMix",0.5f},{"sub",0.0f},
-            {"cutoff",2600},{"res",0.12f},{"fenv",0.35f},
-            {"aA",0.004f},{"aD",1.6f},{"aS",0.25f},{"aR",0.6f},
-            {"fA",0.002f},{"fD",0.7f},{"fS",0.1f},{"fR",0.4f},
-            {"drive",0.2f},{"chorus",0.45f},{"delayMix",0.12f},{"delayTime",375},{"delayFb",0.3f},
-            {"reverbMix",0.3f},{"reverbSize",0.6f} } },
+            {"oscALevel",0},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",1},{"fmIndex",0.3f},{"fmDecay",1.2f},{"fmTine",0.35f},
+            {"cutoff",3500},{"fenv",0.25f},{"keyTrack",0.3f},
+            {"aA",0.002f},{"aD",3.0f},{"aS",0.2f},{"aR",0.21f},{"fD",0.8f},{"fS",0.3f},
+            {"width",0.4f},{"tremDepth",0.5f},{"tremRate",3.0f},{"drive",0.2f},{"chorus",0.45f},
+            {"reverbMix",0.35f},{"reverbSize",0.65f} } },
 
         { "Toronto Keys", "Keys", {
-            {"oscAWave",0},{"oscBWave",1},{"oscBDetune",-8},{"oscBMix",0.6f},{"sub",0.1f},
+            {"oscAWave",0},{"oscALevel",0.8f},{"oscBWave",1},{"oscBDetune",-8},{"oscBMix",0.6f},{"sub",0.1f},
+            {"fmLevel",0.4f},{"fmRatio",1},{"fmIndex",0.25f},{"fmDecay",0.8f},{"fmTine",0.2f},
             {"cutoff",1800},{"res",0.08f},{"fenv",0.45f},
-            {"aA",0.003f},{"aD",1.2f},{"aS",0.15f},{"aR",0.5f},
-            {"fD",0.5f},{"fS",0.05f},
+            {"aA",0.003f},{"aD",1.2f},{"aS",0.15f},{"aR",0.175f},{"fD",0.5f},{"fS",0.05f},
             {"drive",0.15f},{"chorus",0.3f},{"delayMix",0.2f},{"delayTime",500},{"delayFb",0.4f},
             {"reverbMix",0.4f},{"reverbSize",0.75f} } },
 
-        { "Velvet Wurli", "Keys", {
-            {"oscAWave",3},{"oscBWave",1},{"oscBDetune",4},{"oscBMix",0.4f},
-            {"cutoff",1400},{"res",0.2f},{"fenv",0.5f},
-            {"aA",0.003f},{"aD",0.9f},{"aS",0.2f},{"aR",0.35f},
-            {"fD",0.35f},{"fS",0.1f},
-            {"drive",0.35f},{"chorus",0.25f},{"reverbMix",0.2f},{"reverbSize",0.5f} } },
+        { "Lumen Wurli", "Keys", {
+            {"oscAWave",3},{"oscALevel",0.45f},{"oscBWave",1},{"oscBDetune",4},{"oscBMix",0.4f},
+            {"fmLevel",0.6f},{"fmRatio",2},{"fmIndex",0.4f},{"fmDecay",0.6f},{"fmTine",0.2f},
+            {"cutoff",1800},{"res",0.2f},{"fenv",0.4f},
+            {"aA",0.003f},{"aD",1.2f},{"aS",0.25f},{"aR",0.122f},{"fD",0.35f},{"fS",0.1f},
+            {"tremDepth",0.4f},{"tremRate",5.5f},{"drive",0.4f},{"chorus",0.25f},{"reverbMix",0.2f},{"reverbSize",0.5f} } },
+
+        { "Glass Keys", "Keys", {
+            {"oscALevel",0},{"oscBWave",0},{"oscBMix",0.25f},{"oscBOct",1},{"oscBDetune",4},
+            {"fmLevel",1},{"fmRatio",2},{"fmIndex",0.4f},{"fmDecay",1.5f},{"fmTine",0.5f},
+            {"cutoff",8000},{"fenv",0.05f},
+            {"aA",0.002f},{"aD",2.5f},{"aS",0.25f},{"aR",0.35f},
+            {"width",0.6f},{"chorus",0.6f},{"delayMix",0.2f},{"delayTime",500},{"delayFb",0.4f},
+            {"reverbMix",0.45f},{"reverbSize",0.8f} } },
+
+        // ---------------- BELLS ----------------
+        { "Crystal Bell", "Bells", {
+            {"oscALevel",0},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",4},{"fmIndex",0.6f},{"fmDecay",2.5f},{"fmTine",0.3f},
+            {"cutoff",12000},{"fenv",0},{"keyTrack",0},
+            {"aA",0.001f},{"aD",4.0f},{"aS",0},{"aR",0.875f},
+            {"width",0.6f},{"chorus",0.3f},{"delayMix",0.25f},{"delayTime",500},{"delayFb",0.45f},
+            {"reverbMix",0.5f},{"reverbSize",0.85f},{"master",-6} } },
+
+        { "Music Box", "Bells", {
+            {"oscALevel",0},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",6},{"fmIndex",0.35f},{"fmDecay",1.0f},{"fmTine",0.6f},
+            {"cutoff",14000},{"fenv",0},{"keyTrack",0},
+            {"aA",0.001f},{"aD",2.0f},{"aS",0},{"aR",0.525f},
+            {"width",0.5f},{"chorus",0.2f},{"delayMix",0.15f},{"delayTime",375},{"delayFb",0.35f},
+            {"reverbMix",0.45f},{"reverbSize",0.8f},{"master",-5} } },
+
+        { "Glass Mallet", "Bells", {
+            {"oscAWave",0},{"oscALevel",0.3f},{"oscBMix",0},
+            {"fmLevel",1},{"fmRatio",5},{"fmIndex",0.5f},{"fmDecay",0.4f},{"fmTine",0.4f},
+            {"cutoff",10000},{"fenv",0},
+            {"aA",0.001f},{"aD",1.2f},{"aS",0},{"aR",0.28f},
+            {"width",0.5f},{"chorus",0.3f},{"reverbMix",0.35f},{"reverbSize",0.7f} } },
 
         // ---------------- PADS ----------------
         { "Midnight Haze", "Pads", {
-            {"oscAWave",2},{"oscBWave",2},{"oscBDetune",14},{"oscBMix",0.9f},{"sub",0.15f},
+            {"oscAWave",2},{"oscALevel",0.6f},{"oscBWave",2},{"oscBDetune",14},{"oscBMix",0.9f},{"sub",0.15f},
             {"cutoff",1100},{"res",0.15f},{"fenv",0.3f},
-            {"aA",1.4f},{"aD",2.0f},{"aS",0.8f},{"aR",2.4f},
-            {"fA",1.8f},{"fD",2.5f},{"fS",0.5f},{"fR",2.0f},
-            {"drive",0.1f},{"chorus",0.7f},{"delayMix",0.15f},{"delayTime",600},{"delayFb",0.4f},
+            {"aA",1.4f},{"aD",2.0f},{"aS",0.8f},{"aR",0.84f},
+            {"fA",1.8f},{"fD",2.5f},{"fS",0.5f},{"fR",0.7f},
+            {"width",0.8f},{"drive",0.1f},{"chorus",0.7f},{"delayMix",0.15f},{"delayTime",600},{"delayFb",0.4f},
             {"reverbMix",0.5f},{"reverbSize",0.9f} } },
 
         { "OVO Strings", "Pads", {
-            {"oscAWave",2},{"oscBWave",3},{"oscBDetune",9},{"oscBMix",0.5f},
+            {"oscAWave",2},{"oscALevel",0.75f},{"oscBWave",3},{"oscBDetune",9},{"oscBMix",0.5f},
             {"cutoff",2200},{"res",0.1f},{"fenv",0.2f},
-            {"aA",0.9f},{"aD",1.0f},{"aS",0.85f},{"aR",1.6f},
+            {"aA",0.9f},{"aD",1.0f},{"aS",0.85f},{"aR",0.56f},
             {"fA",1.0f},{"fD",1.5f},{"fS",0.6f},
-            {"chorus",0.6f},{"reverbMix",0.45f},{"reverbSize",0.85f} } },
+            {"width",0.8f},{"chorus",0.6f},{"reverbMix",0.45f},{"reverbSize",0.85f} } },
 
         { "Cold Shoulder", "Pads", {
-            {"oscAWave",1},{"oscBWave",2},{"oscBDetune",-12},{"oscBMix",0.7f},{"sub",0.2f},
+            {"oscAWave",1},{"oscALevel",0.65f},{"oscBWave",2},{"oscBDetune",-12},{"oscBMix",0.7f},{"sub",0.2f},
             {"cutoff",800},{"res",0.25f},{"fenv",0.4f},
-            {"aA",2.2f},{"aD",2.5f},{"aS",0.7f},{"aR",3.0f},
-            {"fA",2.5f},{"fD",3.0f},{"fS",0.4f},{"fR",2.5f},
-            {"chorus",0.55f},{"delayMix",0.25f},{"delayTime",750},{"delayFb",0.5f},
+            {"aA",2.2f},{"aD",2.5f},{"aS",0.7f},{"aR",1.05f},
+            {"fA",2.5f},{"fD",3.0f},{"fS",0.4f},{"fR",0.875f},
+            {"width",0.9f},{"chorus",0.55f},{"delayMix",0.25f},{"delayTime",750},{"delayFb",0.5f},
             {"reverbMix",0.6f},{"reverbSize",0.95f} } },
 
-        // ---------------- BASS ----------------
-        { "808 Sub Glide", "Bass", {
-            {"oscAWave",0},{"oscBWave",0},{"oscBMix",0.0f},{"sub",0.0f},{"glide",0.08f},
-            {"cutoff",900},{"res",0.0f},{"fenv",0.0f},
-            {"aA",0.001f},{"aD",2.4f},{"aS",0.6f},{"aR",0.6f},
-            {"drive",0.45f},{"reverbMix",0.0f} } },
+        { "Crystal Pad", "Pads", {
+            {"oscAWave",1},{"oscALevel",0.6f},{"oscBWave",2},{"oscBDetune",10},{"oscBMix",0.4f},
+            {"fmLevel",0.5f},{"fmRatio",4},{"fmIndex",0.25f},{"fmDecay",3.0f},{"fmTine",0.2f},
+            {"cutoff",3000},{"res",0.1f},{"fenv",0.2f},
+            {"aA",1.2f},{"aD",2.0f},{"aS",0.8f},{"aR",0.875f},
+            {"fA",1.5f},{"fD",2.0f},{"fS",0.6f},
+            {"width",0.8f},{"chorus",0.7f},{"delayMix",0.2f},{"delayTime",600},{"delayFb",0.4f},
+            {"reverbMix",0.55f},{"reverbSize",0.9f} } },
 
-        { "Dark Sub", "Bass", {
-            {"oscAWave",1},{"oscBWave",0},{"oscBDetune",0},{"oscBMix",0.0f},{"sub",0.6f},
-            {"cutoff",500},{"res",0.1f},{"fenv",0.2f},
-            {"aA",0.002f},{"aD",0.8f},{"aS",0.7f},{"aR",0.25f},
-            {"fD",0.3f},{"fS",0.2f},
-            {"drive",0.3f},{"reverbMix",0.0f} } },
-
-        { "Moody Reese", "Bass", {
-            {"oscAWave",2},{"oscBWave",2},{"oscBDetune",18},{"oscBMix",0.85f},{"sub",0.5f},
-            {"cutoff",420},{"res",0.3f},{"fenv",0.35f},
-            {"aA",0.004f},{"aD",0.6f},{"aS",0.8f},{"aR",0.2f},
-            {"fD",0.4f},{"fS",0.3f},
-            {"drive",0.5f},{"chorus",0.15f} } },
+        { "Warm Air", "Pads", {
+            {"oscAWave",1},{"oscALevel",0.7f},{"oscBWave",1},{"oscBDetune",12},{"oscBMix",0.8f},{"sub",0.1f},
+            {"cutoff",1400},{"res",0.05f},{"fenv",0.2f},
+            {"aA",1.5f},{"aD",2.0f},{"aS",0.85f},{"aR",0.875f},
+            {"lfoRate",0.3f},{"lfoCutoff",0.15f},
+            {"width",0.9f},{"chorus",0.6f},{"reverbMix",0.5f},{"reverbSize",0.9f} } },
 
         // ---------------- LEADS ----------------
+        { "Honey Lead", "Leads", {
+            // Smooth mono saw through a 24 dB ladder. Settings modelled on a Surge XT factory lead
+            // (by Claes). Mod wheel opens the filter; aftertouch does too.
+            {"oscAWave",2},{"oscALevel",1},{"oscBMix",0},{"sub",0},{"mono",1},{"glide",0.021f},
+            {"ladder",1},{"cutoff",620},{"res",0.47f},{"fenv",0},{"keyTrack",1},
+            {"aA",0.004f},{"aD",1.0f},{"aS",1},{"aR",0.016f},
+            {"lfoRate",4.7f},{"lfoDelay",0.6f},{"lfoPitch",0.34f},
+            {"velAmp",0},{"wheelVib",0},{"wheelCutoff",0.81f},{"atCutoff",0.47f},
+            {"width",0},{"drive",0.3f},{"chorus",0},
+            {"delayMix",0.57f},{"delayTime",500},{"delayFb",0.71f},{"delayLoCut",195},{"delayHiCut",7100},
+            {"reverbMix",0},{"master",-6} } },
+
+        { "Sine Lead", "Leads", {
+            {"oscAWave",0},{"oscALevel",1},{"oscBMix",0},{"mono",1},{"glide",0.05f},
+            {"cutoff",6000},{"fenv",0},{"keyTrack",0},
+            {"aA",0.02f},{"aD",0.5f},{"aS",0.9f},{"aR",0.14f},
+            {"lfoRate",5.5f},{"lfoDelay",0.5f},{"lfoPitch",0.25f},
+            {"width",0},{"chorus",0.2f},{"delayMix",0.3f},{"delayTime",375},{"delayFb",0.4f},{"reverbMix",0.3f} } },
+
+        { "Triangle Lead", "Leads", {
+            {"oscAWave",1},{"oscALevel",1},{"oscBWave",1},{"oscBDetune",6},{"oscBMix",0.35f},{"mono",1},{"glide",0.06f},
+            {"cutoff",5000},{"res",0.1f},{"fenv",0.1f},
+            {"aA",0.015f},{"aD",0.6f},{"aS",0.85f},{"aR",0.158f},
+            {"lfoRate",5.2f},{"lfoDelay",0.4f},{"lfoPitch",0.2f},
+            {"width",0},{"chorus",0.3f},{"delayMix",0.28f},{"delayTime",375},{"delayFb",0.45f},{"reverbMix",0.3f} } },
+
+        { "Flute Sine", "Leads", {
+            {"oscAWave",0},{"oscALevel",0.9f},{"oscBWave",1},{"oscBMix",0.2f},{"oscBOct",1},{"oscBDetune",0},
+            {"mono",1},{"glide",0.03f},{"cutoff",4000},{"fenv",0.05f},
+            {"aA",0.08f},{"aD",0.3f},{"aS",0.9f},{"aR",0.105f},
+            {"lfoRate",4.8f},{"lfoDelay",0.3f},{"lfoPitch",0.18f},{"lfoCutoff",0.05f},
+            {"width",0},{"chorus",0.25f},{"delayMix",0.2f},{"delayTime",500},{"delayFb",0.35f},{"reverbMix",0.4f} } },
+
+        { "Soft Square Lead", "Leads", {
+            {"oscAWave",3},{"oscALevel",0.7f},{"oscBWave",1},{"oscBMix",0.5f},{"oscBOct",-1},{"oscBDetune",4},
+            {"mono",1},{"glide",0.05f},{"cutoff",2200},{"res",0.15f},{"fenv",0.25f},
+            {"aA",0.01f},{"aD",0.6f},{"aS",0.8f},{"aR",0.14f},{"fD",0.4f},{"fS",0.4f},
+            {"lfoRate",5.0f},{"lfoDelay",0.5f},{"lfoPitch",0.2f},
+            {"width",0},{"chorus",0.3f},{"delayMix",0.25f},{"delayTime",375},{"delayFb",0.4f},{"reverbMix",0.3f} } },
+
         { "Silk Lead", "Leads", {
-            {"oscAWave",2},{"oscBWave",1},{"oscBDetune",7},{"oscBMix",0.6f},{"glide",0.06f},
+            {"oscAWave",2},{"oscALevel",0.7f},{"oscBWave",1},{"oscBDetune",7},{"oscBMix",0.6f},{"mono",1},{"glide",0.06f},
             {"cutoff",3200},{"res",0.2f},{"fenv",0.3f},
-            {"aA",0.02f},{"aD",0.5f},{"aS",0.8f},{"aR",0.5f},
-            {"fD",0.4f},{"fS",0.5f},
-            {"drive",0.2f},{"chorus",0.35f},{"delayMix",0.3f},{"delayTime",375},{"delayFb",0.45f},
+            {"aA",0.02f},{"aD",0.5f},{"aS",0.8f},{"aR",0.175f},{"fD",0.4f},{"fS",0.5f},
+            {"lfoRate",5.0f},{"lfoDelay",0.6f},{"lfoPitch",0.15f},
+            {"width",0},{"drive",0.2f},{"chorus",0.35f},{"delayMix",0.3f},{"delayTime",375},{"delayFb",0.45f},
             {"reverbMix",0.3f},{"reverbSize",0.7f} } },
 
         { "Whisper Voice", "Leads", {
-            {"oscAWave",1},{"oscBWave",0},{"oscBDetune",5},{"oscBMix",0.7f},
+            {"oscAWave",1},{"oscALevel",0.65f},{"oscBWave",0},{"oscBDetune",5},{"oscBMix",0.7f},
             {"cutoff",1600},{"res",0.35f},{"fenv",0.25f},
-            {"aA",0.12f},{"aD",0.8f},{"aS",0.7f},{"aR",0.9f},
+            {"aA",0.12f},{"aD",0.8f},{"aS",0.7f},{"aR",0.315f},
             {"fA",0.15f},{"fD",0.8f},{"fS",0.5f},
+            {"lfoRate",4.5f},{"lfoDelay",0.4f},{"lfoPitch",0.15f},
             {"chorus",0.5f},{"delayMix",0.3f},{"delayTime",500},{"delayFb",0.5f},
             {"reverbMix",0.5f},{"reverbSize",0.85f} } },
 
+        // ---------------- BASS ----------------
+        { "808 Sub Glide", "Bass", {
+            {"oscAWave",0},{"oscALevel",1},{"oscBMix",0},{"sub",0},{"mono",1},{"glide",0.08f},
+            {"cutoff",900},{"res",0},{"fenv",0},{"keyTrack",0},
+            {"aA",0.001f},{"aD",2.4f},{"aS",0.6f},{"aR",0.21f},
+            {"width",0},{"drive",0.45f},{"chorus",0},{"reverbMix",0} } },
+
+        { "Sine Bass", "Bass", {
+            {"oscAWave",0},{"oscALevel",1},{"oscBWave",1},{"oscBMix",0.2f},{"oscBDetune",0},{"sub",0.3f},
+            {"mono",1},{"glide",0.02f},{"cutoff",1200},{"fenv",0},{"keyTrack",0},
+            {"aA",0.002f},{"aD",1.0f},{"aS",0.8f},{"aR",0.07f},
+            {"width",0},{"drive",0.2f},{"chorus",0},{"reverbMix",0} } },
+
+        { "Dark Sub", "Bass", {
+            {"oscAWave",1},{"oscALevel",0.9f},{"oscBWave",0},{"oscBDetune",0},{"oscBMix",0},{"sub",0.6f},
+            {"mono",1},{"cutoff",500},{"res",0.1f},{"fenv",0.2f},
+            {"aA",0.002f},{"aD",0.8f},{"aS",0.7f},{"aR",0.087f},{"fD",0.3f},{"fS",0.2f},
+            {"width",0},{"drive",0.3f},{"chorus",0},{"reverbMix",0} } },
+
+        { "Moody Reese", "Bass", {
+            {"oscAWave",2},{"oscALevel",0.6f},{"oscBWave",2},{"oscBDetune",18},{"oscBMix",0.85f},{"sub",0.5f},
+            {"mono",1},{"cutoff",420},{"res",0.3f},{"fenv",0.35f},
+            {"aA",0.004f},{"aD",0.6f},{"aS",0.8f},{"aR",0.07f},{"fD",0.4f},{"fS",0.3f},
+            {"width",0},{"drive",0.5f},{"chorus",0.15f},{"reverbMix",0} } },
+
         // ---------------- PLUCKS ----------------
-        { "Glass Pluck", "Plucks", {
-            {"oscAWave",2},{"oscBWave",3},{"oscBDetune",5},{"oscBMix",0.4f},
-            {"cutoff",1200},{"res",0.25f},{"fenv",0.7f},
-            {"aA",0.001f},{"aD",0.45f},{"aS",0.0f},{"aR",0.35f},
-            {"fA",0.001f},{"fD",0.3f},{"fS",0.0f},{"fR",0.3f},
-            {"chorus",0.3f},{"delayMix",0.3f},{"delayTime",375},{"delayFb",0.4f},
+        { "Triangle Pluck", "Plucks", {
+            {"oscAWave",1},{"oscALevel",1},{"oscBWave",0},{"oscBOct",1},{"oscBMix",0.3f},{"oscBDetune",0},
+            {"cutoff",2500},{"fenv",0.5f},{"fA",0.001f},{"fD",0.25f},{"fS",0},
+            {"aA",0.001f},{"aD",0.5f},{"aS",0},{"aR",0.14f},
+            {"width",0.5f},{"chorus",0.3f},{"delayMix",0.3f},{"delayTime",375},{"delayFb",0.4f},
             {"reverbMix",0.35f},{"reverbSize",0.7f} } },
 
-        { "Pluck Bells", "Plucks", {
-            {"oscAWave",0},{"oscBWave",0},{"oscBDetune",12},{"oscBMix",0.5f},
-            {"cutoff",5000},{"res",0.05f},{"fenv",0.2f},
-            {"aA",0.001f},{"aD",1.0f},{"aS",0.0f},{"aR",1.0f},
-            {"chorus",0.2f},{"delayMix",0.25f},{"delayTime",500},{"delayFb",0.45f},
-            {"reverbMix",0.5f},{"reverbSize",0.8f} } },
+        { "Glass Pluck", "Plucks", {
+            {"oscAWave",2},{"oscALevel",0.8f},{"oscBWave",3},{"oscBDetune",5},{"oscBMix",0.4f},
+            {"cutoff",1200},{"res",0.25f},{"fenv",0.7f},
+            {"aA",0.001f},{"aD",0.45f},{"aS",0},{"aR",0.122f},
+            {"fA",0.001f},{"fD",0.3f},{"fS",0},{"fR",0.105f},
+            {"width",0.5f},{"chorus",0.3f},{"delayMix",0.3f},{"delayTime",375},{"delayFb",0.4f},
+            {"reverbMix",0.35f},{"reverbSize",0.7f} } },
 
         { "Dusty Guitar", "Plucks", {
-            {"oscAWave",2},{"oscBWave",1},{"oscBDetune",-4},{"oscBMix",0.5f},
+            {"oscAWave",2},{"oscALevel",0.75f},{"oscBWave",1},{"oscBDetune",-4},{"oscBMix",0.5f},
             {"cutoff",1500},{"res",0.15f},{"fenv",0.6f},
-            {"aA",0.001f},{"aD",0.7f},{"aS",0.05f},{"aR",0.4f},
-            {"fD",0.25f},{"fS",0.0f},
-            {"drive",0.4f},{"chorus",0.4f},{"delayMix",0.2f},{"delayTime",375},{"delayFb",0.35f},
+            {"aA",0.001f},{"aD",0.7f},{"aS",0.05f},{"aR",0.14f},{"fD",0.25f},{"fS",0},
+            {"width",0.4f},{"drive",0.4f},{"chorus",0.4f},{"delayMix",0.2f},{"delayTime",375},{"delayFb",0.35f},
             {"reverbMix",0.3f},{"reverbSize",0.6f} } },
     };
     return presets;

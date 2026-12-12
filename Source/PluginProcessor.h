@@ -4,22 +4,39 @@
 #include <juce_dsp/juce_dsp.h>
 #include "SynthEngine.h"
 #include "Presets.h"
+#include "License.h"
 
-class VelvetProcessor : public juce::AudioProcessor
+// Build options (set by CMake). Licensing is OFF unless the build turns it on.
+#ifndef LUMEN_LICENSING
+ #define LUMEN_LICENSING 0
+#endif
+#ifndef LUMEN_LICENSE_URL
+ #define LUMEN_LICENSE_URL ""
+#endif
+#ifndef LUMEN_VERSION
+ #define LUMEN_VERSION "1.0"
+#endif
+#ifndef LUMEN_PURCHASE_URL
+ #define LUMEN_PURCHASE_URL "https://buy.stripe.com/00weVecaK02fdpM41q6Ri03"
+#endif
+
+class LumenProcessor : public juce::AudioProcessor
 {
 public:
-    VelvetProcessor();
-    ~VelvetProcessor() override = default;
+    LumenProcessor();
+    ~LumenProcessor() override = default;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "Velvet"; }
+    const juce::String getName() const override { return "Lumen"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -40,20 +57,42 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     juce::MidiKeyboardState keyboardState;
     std::atomic<int> presetChangeCounter { 0 };
+    std::atomic<float> uiScale { 0.78f }; // editor size, saved with the project
+    std::atomic<bool> darkSkin { false }; // saved with the project
+    lumen::LicenseManager& getLicense() { return license; }
+    static constexpr double demoSeconds = 45.0; // unlicensed copies go quiet after this much sound
+    // tests can change the licence settings (fake server, temp folder) before a processor is created
+    static inline std::function<void (lumen::LicenseManager::Options&)> licenseOptionsHook;
+    static bool loadDefaultSkin();         // last skin the user picked (any project)
+    static void saveDefaultSkin (bool dark);
 
 private:
-    velvet::VoiceParams readParams();
-    void renderDelay (juce::AudioBuffer<float>& buffer);
+    struct FxParams
+    {
+        float drive, chorus, tremDepth, tremRate, delayMix, delayTime, delayFb, delayLoCut, delayHiCut, reverbMix, reverbSize, masterDb;
+    };
 
-    velvet::SynthEngine engine;
+    float pv (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
+    lumen::VoiceParams readParams() const;
+    FxParams readFx() const;
+    void processFx (float* l, float* r, int n, const FxParams& fx);
+    void clearTails();
+    void applyDemoLimit (juce::AudioBuffer<float>&);
+    static lumen::LicenseManager::Options makeLicenseOptions();
+
+    lumen::SynthEngine engine;
     juce::dsp::Chorus<float> chorus;
     juce::dsp::Reverb reverb;
-    juce::AudioBuffer<float> delayBuffer;
+    juce::AudioBuffer<float> work, delayBuffer;
     int delayWrite = 0;
-    float delayTimeSmoothed = 375.0f;
-    juce::SmoothedValue<float> masterGain;
+    float delayTimeSmoothed = 375.0f, tremPhase = 0.0f;
+    float dlyLp[2] {}, dlyHp[2] {};
+    juce::SmoothedValue<float> masterGain, demoGain;
+    juce::int64 demoSamples = 0;
+    bool licenseStarted = false;
+    lumen::LicenseManager license;
     double sr = 44100.0;
     int currentPreset = 0;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VelvetProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LumenProcessor)
 };

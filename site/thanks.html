@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Thank you — Lumen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="logo" href="./">LUMEN</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero" style="padding-bottom: 72px;">
+      <div class="wrap hero-inner">
+        <p class="eyebrow">Payment received</p>
+        <h1 style="font-size: clamp(36px, 6vw, 64px);">Thank you.</h1>
+        <p class="lead">Your receipt is on its way to your email. Download Lumen for your computer below.</p>
+        <div class="keybox" id="keybox" hidden>
+          <p><strong>Your licence key</strong></p>
+          <code id="licensekey">Loading&hellip;</code>
+          <p id="keynote">Keep this key private. It works on up to 2 of your computers.</p>
+        </div>
+        <div class="cta-row">
+          <a class="btn" href="https://github.com/officialtoju/lumen/releases/latest/download/Lumen-macOS.zip">Download for Mac</a>
+          <a class="btn btn-ghost" href="https://github.com/officialtoju/lumen/releases/latest/download/Lumen-Windows.zip">Download for Windows</a>
+        </div>
+        <p class="fine">Mac: VST3, AU (Logic) and standalone &middot; Windows: VST3 and standalone</p>
+      </div>
+    </section>
+    <section class="section section-grey">
+      <div class="wrap narrow">
+        <h2>Install in under a minute</h2>
+        <ol class="steps">
+          <li><span>1</span><div><strong>Unzip</strong> the file you downloaded.</div></li>
+          <li><span>2</span><div><strong>Copy <code>Lumen.vst3</code></strong> into your VST3 folder.<br>
+            <small>Mac: <code>~/Library/Audio/Plug-Ins/VST3/</code><br>Windows: <code>C:\Program Files\Common Files\VST3\</code></small></div></li>
+          <li><span>3</span><div><strong>Rescan plugins.</strong> In FL Studio: Options &rarr; Manage plugins &rarr; Find installed plugins.</div></li>
+        </ol>
+        <p class="fine">Using Logic on Mac? Copy <code>Lumen.component</code> to <code>~/Library/Audio/Plug-Ins/Components/</code>. If macOS blocks the plugin, run <code>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Lumen.vst3</code> in Terminal.</p>
+        <p class="fine">Need help? Email <a href="mailto:support@lumenaudiovst.com">support@lumenaudiovst.com</a>.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner legal-footer">
+      <span class="logo logo-small">LUMEN</span>
+      <a href="legal/terms.html">License &amp; Terms</a>
+      <a href="legal/privacy.html">Privacy &amp; Data</a>
+      <a href="legal/refunds.html">Refund Policy</a>
+      <a href="legal/international.html">International Use</a>
+      <a href="mailto:support@lumenaudiovst.com">Contact</a>
+    </div>
+  </footer>
+  <script src="checkout.js"></script>
+  <script src="thanks.js"></script>
+</body>
+</html>
