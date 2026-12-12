@@ -76,7 +76,6 @@ jobs:
           OUT=build/Lumen_artefacts; [ -d "$OUT/Release" ] && OUT="$OUT/Release"
           cd pv
           PLUGINS="../$OUT/VST3/Lumen.vst3"
-          [ "$RUNNER_OS" = "macOS" ] && PLUGINS="$PLUGINS ../$OUT/AU/Lumen.component"
           for P in $PLUGINS; do
             echo "=== pluginval: $P"
             if [ "$RUNNER_OS" = "Linux" ]; then
@@ -85,6 +84,18 @@ jobs:
               $BIN --strictness-level 10 --validate-in-process --timeout-ms 180000 "$P"
             fi
           done
+
+      # ---- Logic Pro uses the AU version: install it where macOS looks, then run Apple's own validator
+      - name: Validate AU with auval
+        if: runner.os == 'macOS'
+        run: |
+          set -e
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R build/Lumen_artefacts/Release/AU/Lumen.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 5
+          auval -a | grep -i lumen || { echo "Lumen AU is not registered"; exit 1; }
+          auval -v aumu Lm01 Lumn
 
       # ---- package ready-to-install zips (done on each OS so bundles keep their permissions)
       - name: Package (macOS)

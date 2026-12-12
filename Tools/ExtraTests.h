@@ -361,12 +361,20 @@ inline void stressTests()
         a.darkSkin = true; a.uiScale = 1.25f;
         juce::MemoryBlock saved; a.getStateInformation (saved);
         b.setStateInformation (saved.getData(), (int) saved.getSize());
-        bool same = true;
+        bool same = true; juce::String firstDiff;
         for (auto* pa : a.getParameters())
             if (auto* ra = dynamic_cast<juce::RangedAudioParameter*> (pa))
                 if (auto* rb = b.apvts.getParameter (ra->paramID))
-                    if (std::abs (ra->getValue() - rb->getValue()) > 1.0e-4f) same = false;
-        check ("all parameters survive save and load", same);
+                {
+                    // compare real values (on/off and stepped parameters snap), not raw 0..1 positions
+                    const float va = ra->convertFrom0to1 (ra->getValue()), vb = rb->convertFrom0to1 (rb->getValue());
+                    if (std::abs (va - vb) > 1.0e-3f * juce::jmax (1.0f, std::abs (va)))
+                    {
+                        same = false;
+                        if (firstDiff.isEmpty()) firstDiff = ra->paramID + ": " + juce::String (va) + " vs " + juce::String (vb);
+                    }
+                }
+        check ("all parameters survive save and load", same, firstDiff);
         check ("skin and window size survive save and load", b.darkSkin.load() && std::abs (b.uiScale.load() - 1.25f) < 1.0e-4f);
         bool survived = true;
         juce::MemoryBlock junk; for (int i = 0; i < 5000; ++i) junk.append (&i, 1);
@@ -421,6 +429,26 @@ inline void stressTests()
 
 //==============================================================================
 #if LUMEN_LICENSING
+// Makes every LumenProcessor created from now on start out licensed (a saved key that the fake server accepts),
+// so the audio tests in a licensed build are not cut short by the demo limit.
+inline FakeServer& licensedFixture()
+{
+    static FakeServer srv;
+    srv.valid = { K1 };
+    static const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lumen-licensed-" + juce::Uuid().toString());
+    folder.createDirectory();
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("key", K1);
+    o->setProperty ("lastValidated", (juce::int64) (juce::Time::currentTimeMillis() / 1000));
+    folder.getChildFile ("license.json").replaceWithText (juce::JSON::toString (juce::var (o)));
+    LumenProcessor::licenseOptionsHook = [] (lumen::LicenseManager::Options& opt)
+    {
+        opt.async = false; opt.folder = folder; opt.deviceId = "ci-computer";
+        opt.transport = [] (const juce::String& p, const juce::var& b) { return licensedFixture().handle (p, b); };
+    };
+    return srv;
+}
+
 inline void licensedBuildTests (const juce::File& outDir)
 {
     std::printf("Licensed build (LUMEN_LICENSING=ON):\n");

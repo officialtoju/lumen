@@ -53,6 +53,10 @@ int main (int argc, char** argv)
     auto outDir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "demos");
     outDir.createDirectory();
 
+   #if LUMEN_LICENSING
+    extra::licensedFixture(); // processors below start out licensed, so the audio tests aren't cut short by the demo limit
+   #endif
+
     // ---- 1. silence on load
     {
         LumenProcessor proc;
