@@ -311,9 +311,9 @@ inline void stressTests()
         LumenProcessor p;
         p.setPlayConfigDetails (0, 2, 48000.0, 512);
         p.prepareToPlay (48000.0, 512);
-        for (int prog = 0; prog < p.getNumPrograms() && allOk; ++prog)
+        for (int prog = 0; prog < p.getNumPresets() && allOk; ++prog)
         {
-            p.setCurrentProgram (prog); p.reset();
+            p.loadPreset (prog); p.reset();
             for (int note = 0; note < 128 && allOk; note += 3)
                 for (float v : { 0.01f, 0.5f, 1.0f })
                 {
@@ -328,7 +328,7 @@ inline void stressTests()
                         scan (buf, st);
                     }
                     worst = juce::jmax (worst, st.peak);
-                    if (! st.finite || st.peak > 1.0f) { allOk = false; bad = p.getProgramName (prog) + " note " + juce::String (note); break; }
+                    if (! st.finite || st.peak > 1.0f) { allOk = false; bad = p.getPresetName (prog) + " note " + juce::String (note); break; }
                 }
         }
         check ("every preset on every 3rd note at 3 velocities", allOk, allOk ? "worst peak " + juce::String (worst, 3) : bad);
@@ -338,9 +338,9 @@ inline void stressTests()
         LumenProcessor p;
         p.setPlayConfigDetails (0, 2, 48000.0, 512);
         p.prepareToPlay (48000.0, 512);
-        for (int prog = 0; prog < p.getNumPrograms(); ++prog)
+        for (int prog = 0; prog < p.getNumPresets(); ++prog)
         {
-            p.setCurrentProgram (prog); p.reset();
+            p.loadPreset (prog); p.reset();
             juce::MidiBuffer midi;
             for (int n : { 48, 52, 55, 60 }) { midi.addEvent (juce::MidiMessage::noteOn (1, n, 0.9f), 0); midi.addEvent (juce::MidiMessage::noteOff (1, n), 24000); }
             float lastSecond = 0.0f;
@@ -350,7 +350,7 @@ inline void stressTests()
                 p.processBlock (buf, midi); midi.clear();
                 if (b >= (48000 * 29) / 512) lastSecond = juce::jmax (lastSecond, buf.getMagnitude (0, 512));
             }
-            if (lastSecond > 1.0e-3f) { allOk = false; bad = p.getProgramName (prog) + " still " + juce::String (lastSecond, 5); break; }
+            if (lastSecond > 1.0e-3f) { allOk = false; bad = p.getPresetName (prog) + " still " + juce::String (lastSecond, 5); break; }
         }
         check ("all presets fade to silence within 30 seconds after the keys are released", allOk, bad);
     }
@@ -406,8 +406,8 @@ inline void stressTests()
         p.setPlayConfigDetails (0, 2, 48000.0, 512);
         p.prepareToPlay (48000.0, 512);
         int heavy = 0;
-        for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName (i) == "Midnight Haze") heavy = i;
-        p.setCurrentProgram (heavy);
+        for (int i = 0; i < p.getNumPresets(); ++i) if (p.getPresetName (i) == "Midnight Haze") heavy = i;
+        p.loadPreset (heavy);
         juce::MidiBuffer midi;
         for (int n = 36; n < 36 + 12; ++n) midi.addEvent (juce::MidiMessage::noteOn (1, n * 1 + 12, 0.9f), 0);
         const int blocks = (48000 * 8) / 512;
@@ -429,7 +429,7 @@ inline void stressTests()
         LumenProcessor p;
         p.setPlayConfigDetails (0, 2, 48000.0, 512);
         p.prepareToPlay (48000.0, 512);
-        for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName (i) == "Hyper Lead") p.setCurrentProgram (i);
+        for (int i = 0; i < p.getNumPresets(); ++i) if (p.getPresetName (i) == "Hyper Lead") p.loadPreset (i);
         p.apvts.getParameter ("mono")->setValueNotifyingHost (0.0f);   // polyphonic, so all 12 voices run
         p.apvts.getParameter ("unison")->setValueNotifyingHost (1.0f); // 7 copies
         juce::MidiBuffer midi;
@@ -500,7 +500,7 @@ inline void licensedBuildTests (const juce::File& outDir)
     };
     {
         LumenProcessor p; p.setPlayConfigDetails (0, 2, 48000.0, 512); p.prepareToPlay (48000.0, 512);
-        for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName (i) == "Midnight Haze") p.setCurrentProgram (i);
+        for (int i = 0; i < p.getNumPresets(); ++i) if (p.getPresetName (i) == "Midnight Haze") p.loadPreset (i);
         float first, last;
         render (p, 70.0, first, last);
         check ("without a key: plays at first", first > 0.01f, juce::String (first, 3));
@@ -508,7 +508,7 @@ inline void licensedBuildTests (const juce::File& outDir)
     }
     {
         LumenProcessor p; p.setPlayConfigDetails (0, 2, 48000.0, 512); p.prepareToPlay (48000.0, 512);
-        for (int i = 0; i < p.getNumPrograms(); ++i) if (p.getProgramName (i) == "Midnight Haze") p.setCurrentProgram (i);
+        for (int i = 0; i < p.getNumPresets(); ++i) if (p.getPresetName (i) == "Midnight Haze") p.loadPreset (i);
         p.getLicense().activate (K1);
         check ("fake purchase activates the processor's licence", p.getLicense().isUsable());
         float first, last;

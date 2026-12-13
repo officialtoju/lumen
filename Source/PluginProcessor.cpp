@@ -58,7 +58,7 @@ LumenProcessor::LumenProcessor()
 {
     darkSkin = loadDefaultSkin();
     glowMode = loadDefaultGlow();
-    setCurrentProgram (0);
+    loadPreset (0);
 }
 
 lumen::LicenseManager::Options LumenProcessor::makeLicenseOptions()
@@ -435,15 +435,15 @@ void LumenProcessor::processFx (float* l, float* r, int n, const FxParams& fx)
     }
 }
 
-int LumenProcessor::getNumPrograms() { return (int) lumen::getFactoryPresets().size(); }
+int LumenProcessor::getNumPresets() { return (int) lumen::getFactoryPresets().size(); }
 
-const juce::String LumenProcessor::getProgramName (int index)
+juce::String LumenProcessor::getPresetName (int index) const
 {
     const auto& ps = lumen::getFactoryPresets();
     return juce::isPositiveAndBelow (index, (int) ps.size()) ? ps[(size_t) index].name : juce::String();
 }
 
-void LumenProcessor::setCurrentProgram (int index)
+void LumenProcessor::loadPreset (int index)
 {
     const auto& ps = lumen::getFactoryPresets();
     if (! juce::isPositiveAndBelow (index, (int) ps.size())) return;

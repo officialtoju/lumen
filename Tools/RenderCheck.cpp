@@ -84,7 +84,7 @@ int main (int argc, char** argv)
     const auto& presets = lumen::getFactoryPresets();
     for (int i = 0; i < (int) presets.size(); ++i)
     {
-        proc.setCurrentProgram (i);
+        proc.loadPreset (i);
         proc.reset();
         const auto& preset = presets[(size_t) i];
         auto events = phraseFor (preset.category, sr);
@@ -147,7 +147,7 @@ int main (int argc, char** argv)
         LumenProcessor shotProc;
         shotProc.setPlayConfigDetails (0, 2, sr, announced);
         shotProc.prepareToPlay (sr, announced);
-        shotProc.setCurrentProgram (0);
+        shotProc.loadPreset (0);
         struct Look { const char* file; bool dark; int glow; };
         const Look looks[] = { { "lumen-ui.png", false, 11 }, { "lumen-ui-dark.png", true, 11 },
                                { "lumen-ui-glow.png", true, 0 }, { "lumen-ui-glow-blue.png", true, 7 } };
