@@ -24,7 +24,7 @@ jobs:
   send:
     if: ${{ vars.LUMEN_LICENSE_URL == '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 65
     permissions:
       contents: write
     steps:
@@ -38,6 +38,9 @@ jobs:
             mkdir state && git -C state init --quiet -b email-state
             git -C state remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           }
+      # GitHub starts scheduled runs late (often only once an hour), so each scheduled run keeps checking
+      # every minute for about 55 minutes. The next run waits in the queue and takes over when this one ends.
+      # Manual runs (Actions tab / API) check once.
       - name: Email new buyers
         env:
           STRIPE_API_KEY: ${{ secrets.STRIPE_API_KEY }}
@@ -49,13 +52,22 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           DAYS_BACK: ${{ inputs.days_back }}
           STATE_FILE: state/sent.json
-        run: node tools/send-download-emails.mjs
-      - name: Save the "already emailed" list
-        if: ${{ always() && inputs.dry_run != '1' }}
+          KEEP_CHECKING: ${{ github.event_name == 'schedule' && '55' || '0' }}
         run: |
-          cd state
-          [ -f sent.json ] || exit 0
-          git add sent.json
-          git diff --cached --quiet && exit 0
-          git -c user.name="lumen-bot" -c user.email="lumen-bot@users.noreply.github.com" commit --quiet -m "Update emailed list"
-          git push --quiet origin email-state
+          save() {
+            [ "$DRY_RUN" = "1" ] && return 0
+            [ -f state/sent.json ] || return 0
+            git -C state add sent.json
+            git -C state diff --cached --quiet && return 0
+            git -C state -c user.name="lumen-bot" -c user.email="lumen-bot@users.noreply.github.com" commit --quiet -m "Update emailed list"
+            git -C state push --quiet origin email-state || echo "could not save the emailed list this time"
+          }
+          end=$(( $(date +%s) + KEEP_CHECKING * 60 ))
+          status=0
+          while true; do
+            node tools/send-download-emails.mjs || status=1
+            save
+            [ "$(date +%s)" -lt "$end" ] || break
+            sleep 60
+          done
+          exit $status
