@@ -4,6 +4,8 @@ name: Promo video
 # Run it from the Actions tab (or the API) and download the "Lumen-Promo-Video" artifact.
 
 on:
+  push:
+    branches: [promo-video]
   workflow_dispatch:
     inputs:
       beat:
@@ -34,9 +36,9 @@ jobs:
           cmake --build build --target LumenPromo --parallel 4
       - name: Render
         env:
-          BEAT: ${{ inputs.beat }}
-          BPM: ${{ inputs.bpm }}
-          START: ${{ inputs.start }}
+          BEAT: ${{ inputs.beat || '(yeat) lumen 147 shunk.mp3' }}
+          BPM: ${{ inputs.bpm || '147' }}
+          START: ${{ inputs.start || 'auto' }}
         run: |
           set -euo pipefail
           mkdir -p out
