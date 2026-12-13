@@ -274,3 +274,24 @@ details p { margin: 0 0 20px; color: var(--grey-text); }
   box-shadow: 0 30px 50px -28px rgba(7,12,40,.8); display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
 .dm img { display: block; width: 100%; height: auto; }
 .dm figcaption { color: #8b93a7; font-size: 12.5px; }
+
+/* hero: rotating headline and trust block */
+.hero-headline { display: grid; justify-items: center; align-items: center; }
+.hero-headline .hl { grid-area: 1 / 1; opacity: 0; transform: translateY(10px); pointer-events: none;
+  transition: opacity .45s ease, transform .45s ease; }
+.hero-headline .hl.active { opacity: 1; transform: none; pointer-events: auto; }
+.dots { display: flex; justify-content: center; gap: 6px; margin: 0 0 20px; }
+.dot { position: relative; width: 6px; height: 6px; padding: 0; border: 0; border-radius: 99px; background: #cbd5e1; cursor: pointer; transition: all .3s ease; }
+.dot::after { content: ""; position: absolute; inset: -9px -5px; }
+.dot.active { width: 18px; background: var(--blue-deep); }
+.trust { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 26px; }
+.trust-primary { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-size: 14.5px; font-weight: 600; color: #1e293b; }
+.trust-primary .check { color: #16a34a; font-style: normal; font-weight: 800; margin-right: 5px; }
+.trust-primary .sep { color: var(--grey-text); }
+.trust-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; font-size: 13.5px; color: #475569; }
+.trust-pay { font-style: italic; color: #64748b; }
+.brand { display: inline-flex; align-items: center; gap: 5px; }
+.applepay { display: inline-flex; align-items: center; gap: 2px; background: #000; color: #fff; font-style: normal; font-weight: 700; font-size: 11px; padding: 1px 6px; border-radius: 4px; }
+.paypal { font-style: italic; font-weight: 800; font-size: 14px; }
+.final .fine { max-width: 640px; margin-inline: auto; }
+@media (prefers-reduced-motion: reduce) { .hero-headline .hl, .dot { transition: none; } }
