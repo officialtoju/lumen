@@ -1,0 +1,58 @@
+name: Send update email
+
+# Emails every Lumen buyer once about a new version. Run it by hand from the Actions tab.
+# Uses the same secrets and variables as "Send download emails". Who already got the email is saved
+# (as scrambled addresses, nothing personal) on the email-updates branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to announce, e.g. 1.7.1"
+        required: true
+      dry_run:
+        description: "Only show who would get an email (1 = yes)"
+        default: "1"
+
+concurrency:
+  group: send-update-email
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Load the saved list
+        run: |
+          git clone --quiet --depth 1 --branch email-updates "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" state 2>/dev/null || {
+            mkdir state && git -C state init --quiet -b email-updates
+            git -C state remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          }
+      - name: Email buyers
+        env:
+          STRIPE_API_KEY: ${{ secrets.STRIPE_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          LUMEN_PAYMENT_LINK_ID: ${{ vars.LUMEN_PAYMENT_LINK_ID }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          FROM_EMAIL: ${{ vars.FROM_EMAIL }}
+          REPLY_TO: ${{ vars.REPLY_TO }}
+          UPDATE_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          STATE_FILE: state/updates.json
+        run: node tools/send-update-email.mjs
+      - name: Save the list
+        if: ${{ always() && inputs.dry_run != '1' }}
+        run: |
+          cd state
+          [ -f updates.json ] || exit 0
+          git add updates.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="lumen-bot" -c user.email="lumen-bot@users.noreply.github.com" commit --quiet -m "Update email list"
+          git push --quiet origin HEAD:email-updates
