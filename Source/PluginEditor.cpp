@@ -1045,7 +1045,7 @@ void LumenView::rebuildPresetList()
         if (currentCategory == "All" || ps[(size_t) i].category == currentCategory)
             visiblePresets.add (i);
     presetList.updateContent();
-    presetList.selectRow (visiblePresets.indexOf (proc.getCurrentProgram()), true, true);
+    presetList.selectRow (visiblePresets.indexOf (proc.getCurrentPreset()), true, true);
     presetList.repaint();
 }
 
@@ -1077,14 +1077,13 @@ void LumenView::listBoxItemClicked (int row, const juce::MouseEvent&)
 
 void LumenView::selectPreset (int index)
 {
-    proc.setCurrentProgram (index);
-    proc.updateHostDisplay (juce::AudioProcessor::ChangeDetails().withProgramChanged (true));
+    proc.loadPreset (index);
 }
 
 void LumenView::stepPreset (int delta)
 {
     if (visiblePresets.isEmpty()) return;
-    int pos = visiblePresets.indexOf (proc.getCurrentProgram());
+    int pos = visiblePresets.indexOf (proc.getCurrentPreset());
     pos = (pos < 0) ? 0 : (pos + delta + visiblePresets.size()) % visiblePresets.size();
     selectPreset (visiblePresets[pos]);
 }
@@ -1107,8 +1106,8 @@ void LumenView::timerCallback()
     const int c = proc.presetChangeCounter.load();
     if (c == lastPresetCounter) return;
     lastPresetCounter = c;
-    presetName.setText (proc.getProgramName (proc.getCurrentProgram()), juce::dontSendNotification);
-    presetList.selectRow (visiblePresets.indexOf (proc.getCurrentProgram()), true, true);
+    presetName.setText (proc.getPresetName (proc.getCurrentPreset()), juce::dontSendNotification);
+    presetList.selectRow (visiblePresets.indexOf (proc.getCurrentPreset()), true, true);
     presetList.repaint();
 }
 

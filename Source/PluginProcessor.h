@@ -42,11 +42,18 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 4.0; }
 
-    // Factory presets are exposed as host "programs" so every DAW can browse them.
-    int getNumPrograms() override;
-    int getCurrentProgram() override { return currentPreset; }
-    void setCurrentProgram (int index) override;
-    const juce::String getProgramName (int index) override;
+    // Factory presets live in Lumen's own browser. They are NOT exposed as host "programs": hosts such as
+    // FL Studio name the channel after the current program, so the channel would say "Rage Lead" instead of
+    // "Lumen". The host sees a single program called "Lumen".
+    int getNumPresets();
+    int getCurrentPreset() const { return currentPreset; }
+    void loadPreset (int index);
+    juce::String getPresetName (int index) const;
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return "Lumen"; }
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
