@@ -25,11 +25,19 @@ jobs:
     if: ${{ vars.LUMEN_LICENSE_URL == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Load the saved "already emailed" list
+        run: |
+          git clone --quiet --depth 1 --branch email-state "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" state 2>/dev/null || {
+            mkdir state && git -C state init --quiet -b email-state
+            git -C state remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          }
       - name: Email new buyers
         env:
           STRIPE_API_KEY: ${{ secrets.STRIPE_API_KEY }}
@@ -40,4 +48,14 @@ jobs:
           REPLY_TO: ${{ vars.REPLY_TO }}
           DRY_RUN: ${{ inputs.dry_run }}
           DAYS_BACK: ${{ inputs.days_back }}
+          STATE_FILE: state/sent.json
         run: node tools/send-download-emails.mjs
+      - name: Save the "already emailed" list
+        if: ${{ always() && inputs.dry_run != '1' }}
+        run: |
+          cd state
+          [ -f sent.json ] || exit 0
+          git add sent.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="lumen-bot" -c user.email="lumen-bot@users.noreply.github.com" commit --quiet -m "Update emailed list"
+          git push --quiet origin email-state

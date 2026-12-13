@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { run, buildEmail, maskEmail } from "../send-download-emails.mjs";
 
 const NOW = 1_800_000_000;
@@ -146,6 +149,42 @@ test("when Stripe sends only the payment id, the full record is fetched and the 
   const r = await run ({ env, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
   assert.equal(r.sent, 1);
   assert.deepEqual(w.calls.marked, ["pi_short"]);
+});
+
+const free = (id, email = "max@example.com") => ({ id, payment_status: "paid", status: "complete", mode: "payment", amount_total: 0, payment_intent: null, customer_details: { email, name: "Max" } });
+const tmpState = () => path.join (fs.mkdtempSync (path.join (os.tmpdir(), "lumen-")), "sent.json");
+
+test("free orders (promo code) are emailed once per person, and remembered", async () => {
+  const stateFile = tmpState();
+  const list = [free("f1"), free("f2"), free("f3"), free("f4", "other@example.com")];
+  const w = world (list);
+  const r1 = await run ({ env: { ...env, STATE_FILE: stateFile }, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(r1.sent, 2, "one email per person");
+  assert.deepEqual(w.calls.resend.map((c) => c.body.to[0]).sort(), ["max@example.com", "other@example.com"]);
+  const saved = JSON.parse (fs.readFileSync (stateFile, "utf8"));
+  assert.equal (saved.length, 4, "all four checkouts remembered");
+  assert.ok (saved.every ((h) => /^[0-9a-f]{64}$/.test (h)), "only hashes are stored");
+  assert.ok (! fs.readFileSync (stateFile, "utf8").includes ("example.com"), "no personal data in the saved list");
+  const r2 = await run ({ env: { ...env, STATE_FILE: stateFile }, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r2.sent, 0);
+  assert.equal (w.calls.resend.length, 2, "no repeat emails");
+});
+
+test("free orders are left alone when no saved list is set up, and a dry run doesn't change the list", async () => {
+  const w = world ([free("f1")]);
+  const r = await run ({ env, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r.sent, 0); assert.match (JSON.stringify (r.reasons), /free order/);
+  const stateFile = tmpState();
+  await run ({ env: { ...env, STATE_FILE: stateFile, DRY_RUN: "1" }, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.ok (! fs.existsSync (stateFile));
+});
+
+test("a failed free-order email is retried, not remembered", async () => {
+  const stateFile = tmpState();
+  const w = world ([free("f1")], { resendStatus: 500 });
+  const r = await run ({ env: { ...env, STATE_FILE: stateFile }, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r.failed, 1);
+  assert.ok (! fs.existsSync (stateFile));
 });
 
 test("the log explains why payments were skipped", async () => {
