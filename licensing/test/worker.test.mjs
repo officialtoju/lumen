@@ -154,6 +154,7 @@ test("a paid checkout creates one key, emails it, and the thank-you page can fet
   const payload = JSON.parse(t.sent[0].init.body);
   assert.deepEqual(payload.to, ["Buyer@Example.com"]);
   const emailedKey = payload.text.match(/LUMEN(-[A-Z0-9]{5}){4}/)[0];
+  assert.ok(payload.text.includes("releases/latest/download/Lumen-macOS.zip") && payload.text.includes("releases/latest/download/Lumen-Windows.zip"), "email has both download links");
   const got = await t.call("GET", "/v1/session-key?session_id=cs_test_abc1234567");
   assert.equal(got.body.key, emailedKey);
   assert.equal((await t.call("POST", "/v1/activate", { key: emailedKey, deviceId: device(1) })).status, 200);

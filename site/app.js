@@ -53,5 +53,29 @@
       reel.replaceChildren(frame);
     });
   }
+  // Hero headline: switches between the two headlines. Pauses on hover or focus; no automatic switching if the visitor prefers reduced motion.
+  const headlines = document.querySelectorAll(".hero-headline .hl");
+  const heroDots = document.querySelectorAll(".hero .dot");
+  if (headlines.length > 1) {
+    let idx = 0, timer = null;
+    const show = function (n) {
+      idx = n;
+      headlines.forEach(function (el, k) { el.classList.toggle("active", k === idx); el.setAttribute("aria-hidden", k === idx ? "false" : "true"); });
+      heroDots.forEach(function (d, k) { d.classList.toggle("active", k === idx); });
+    };
+    const stop = function () { clearInterval(timer); timer = null; };
+    const start = function () {
+      stop();
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      timer = setInterval(function () { show((idx + 1) % headlines.length); }, 3500);
+    };
+    heroDots.forEach(function (d, k) { d.addEventListener("click", function () { show(k); start(); }); });
+    const hero = document.querySelector(".hero");
+    hero.addEventListener("mouseenter", stop);
+    hero.addEventListener("mouseleave", start);
+    hero.addEventListener("focusin", stop);
+    hero.addEventListener("focusout", start);
+    start();
+  }
   document.getElementById("year").textContent = new Date().getFullYear();
 })();

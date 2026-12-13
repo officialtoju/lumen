@@ -235,13 +235,17 @@ async function createLicense(env, { email, session, paymentIntent, source, note,
 async function sendKeyEmail(env, to, key) {
   if (!env.RESEND_API_KEY || !to) return false;
   const site = env.SITE_URL || "https://lumenaudiovst.com";
+  const dl = env.RELEASE_BASE || "https://github.com/officialtoju/lumen/releases/latest/download";
   const text = [
     "Thank you for buying Lumen!",
     "",
     "Your licence key:",
     key,
     "",
-    "1. Download Lumen: " + site + "/thanks.html",
+    "1. Download Lumen (these links always give you the newest version):",
+    "   Mac: " + dl + "/Lumen-macOS.zip",
+    "   Windows: " + dl + "/Lumen-Windows.zip",
+    "   Or pick your computer on your download page: " + site + "/thanks.html",
     "2. Open Lumen, click License, paste the key and click Activate.",
     "",
     "Your key works on up to 2 of your own computers. Please keep it private.",
@@ -252,7 +256,7 @@ async function sendKeyEmail(env, to, key) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [to], subject: "Your Lumen licence key", text }),
+    body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [to], subject: "Your Lumen download and licence key", text }),
   });
   return res.ok;
 }

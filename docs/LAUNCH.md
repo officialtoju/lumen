@@ -36,6 +36,25 @@ Refund or chargeback in Stripe  --webhook-->  Licence server switches that key o
 
 Because the plugin needs a key, the downloads can stay public on GitHub. The files don't work without a key (after 45 seconds of sound they fade out).
 
+## 3a. Emailing the download links to buyers (set this up first)
+
+Stripe's own receipt email never contains download links. This sender emails every new buyer the Mac and Windows links, and it keeps the links pointing at the newest version. It runs on GitHub every 10 minutes (so buyers get their email within about 10 to 20 minutes), finds payments that haven't been emailed yet, and marks each one as emailed so nobody gets two. It also catches up on buyers who were missed, so it will email anyone who bought in the last 14 days.
+
+It needs four things, about 15 minutes in total:
+
+1. **Resend (the email sender, free for 3,000 emails a month).** Sign up at resend.com, go to **Domains > Add Domain**, enter `lumenaudiovst.com`, and add the DNS records it shows you in Squarespace Domains (DNS > Custom records). Click **Verify**. Then go to **API Keys > Create API key** (permission: Sending access) and copy the key.
+2. **A Stripe key that can only do what's needed.** In Stripe go to **Developers > API keys > Create restricted key**. Give it: **Checkout Sessions: Read**, **PaymentIntents: Write**, **Charges: Read**. Everything else stays at None. Copy the key (it starts with `rk_live_`).
+3. **Add them to GitHub.** In the repo, go to **Settings > Secrets and variables > Actions**.
+   - Under **Secrets > New repository secret**, add `STRIPE_API_KEY` (the Stripe key) and `RESEND_API_KEY` (the Resend key).
+   - Under **Variables > New repository variable**, add `LUMEN_PAYMENT_LINK_ID` (the `plink_...` id: in Stripe open Payment Links, click your Lumen link, and copy the id from the page address). This stops buyers of anything else on your Stripe account from getting the Lumen email. Optionally also add `SITE_URL` (`https://lumenaudiovst.com`) and `REPLY_TO` (`support@lumenaudiovst.com`).
+4. **Run it once.** Go to the repo's **Actions** tab, choose **Send download emails**, click **Run workflow**. Set `dry_run` to `1` first if you'd like to see who would get an email without sending anything. After that it runs by itself.
+
+Never paste the Stripe or Resend keys into chat, email or the code. They only go into GitHub's Secrets box.
+
+If you later switch on the licence server (section 3), it sends the emails instead (with the licence key included) and this sender stops by itself once you set the `LUMEN_LICENSE_URL` variable.
+
+**Also set the Payment Link's "After payment" redirect** (Stripe > Payment Links > your link > After payment > Don't show confirmation page) to `https://lumenaudiovst.com/thanks.html`, so buyers also land on the download page straight away.
+
 ## 3. The licence keys (2 computers per key)
 
 What a customer sees:

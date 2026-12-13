@@ -226,6 +226,8 @@ jobs:
           node-version: 22
       - name: Licence server tests
         run: cd licensing && npm test
+      - name: Download-email sender tests
+        run: node --test tools/test/send-download-emails.test.mjs
       - name: Legal pages are in sync with legal/*.md
         run: |
           node tools/build-legal.mjs

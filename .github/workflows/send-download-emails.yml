@@ -1,0 +1,43 @@
+name: Send download emails
+
+# Emails the download links to new buyers (Stripe payments that haven't been emailed yet).
+# Needs two repository secrets: STRIPE_API_KEY and RESEND_API_KEY. See docs/LAUNCH.md.
+# When the licence server is switched on (variable LUMEN_LICENSE_URL), it sends the emails instead and this job stops.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show who would get an email (1 = yes)"
+        default: "0"
+      days_back:
+        description: "How many days back to look"
+        default: "14"
+
+concurrency:
+  group: send-download-emails
+  cancel-in-progress: false
+
+jobs:
+  send:
+    if: ${{ vars.LUMEN_LICENSE_URL == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Email new buyers
+        env:
+          STRIPE_API_KEY: ${{ secrets.STRIPE_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          LUMEN_PAYMENT_LINK_ID: ${{ vars.LUMEN_PAYMENT_LINK_ID }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          FROM_EMAIL: ${{ vars.FROM_EMAIL }}
+          REPLY_TO: ${{ vars.REPLY_TO }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          DAYS_BACK: ${{ inputs.days_back }}
+        run: node tools/send-download-emails.mjs
