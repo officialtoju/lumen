@@ -168,6 +168,7 @@ void ui (juce::Graphics& g, const juce::Image& img, R src, R dest, float corner 
     juce::Graphics::ScopedSaveState ss (g);
     g.reduceClipRegion (clip);
     g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g.setOpacity (1.0f); // images are drawn with the current colour's alpha, which the shadow just changed
     g.drawImageTransformed (img, juce::AffineTransform::translation (-s.getX(), -s.getY())
                                     .scaled (dest.getWidth() / s.getWidth(), dest.getHeight() / s.getHeight())
                                     .translated (dest.getX(), dest.getY()));
@@ -333,7 +334,7 @@ int main (int argc, char** argv)
             const Close closes[] = {
                 { R (0.205f, 0.285f, 0.27f, 0.21f), "ladder filter", "cutoff", 0.25f, 0.95f },
                 { R (0.205f, 0.09f, 0.47f, 0.40f), "unison supersaws", "uniDetune", 0.2f, 0.9f },
-                { R (0.10f, 0.69f, 0.55f, 0.31f), "every key lights up", nullptr, 0, 0 } };
+                { R (0.0f, 0.80f, 0.56f, 0.20f), "every key lights up", nullptr, 0, 0 } };
             const auto& c = closes[seg];
             st.preset = P ("Hyper Lead");
             if (c.param != nullptr)
