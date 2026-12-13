@@ -22,6 +22,8 @@ jobs:
   render:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
@@ -77,3 +79,14 @@ jobs:
           path: |
             out/stills
             out/render.log
+      # a pre-release gives a direct download link (it doesn't change the "latest" plugin release buyers get)
+      - name: Publish the video as a download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="promo-video-${{ github.run_number }}"
+          gh release create "$tag" --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+            --title "Lumen promo video ($tag)" \
+            --notes "15-second vertical promo (1080x1920) of the Lumen interface, cut to the beat. Not a plugin release." \
+            out/Lumen-Promo.mp4
+          echo "https://github.com/${{ github.repository }}/releases/download/$tag/Lumen-Promo.mp4"
