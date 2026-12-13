@@ -226,7 +226,7 @@ int main (int argc, char** argv)
     const double start = (startArg.isEmpty() || startArg == "auto") ? findStart (cwd.getChildFile (argv[1]), bpm)
                                                                      : startArg.getDoubleValue();
     const double duration = juce::jmax (videoSeconds, totalBeats * beatLen);
-    cwd.getChildFile (argv[3]).replaceWithText ("start=" + juce::String (start, 3) + "\nduration=" + juce::String (duration, 3) + "\n");
+    cwd.getChildFile (argv[3]).replaceWithText ("start=" + juce::String (start, 3) + "\nduration=" + juce::String (duration, 3) + "\n", false, false, "\n");
     std::fprintf (stderr, "video: start %.3f s, %.3f s long, %d BPM\n", start, duration, (int) bpm);
 
     std::FILE* out = std::fopen (cwd.getChildFile (argv[2]).getFullPathName().toRawUTF8(), "wb");
