@@ -77,6 +77,10 @@ export function buildEmail ({ siteUrl, name }) {
 
 const form = (obj) => new URLSearchParams(obj).toString();
 
+// This repository is public, so its run logs are public too. Never print a buyer's full address or full Stripe id.
+export const maskEmail = (e) => String (e).replace(/^(.).*?(@.*)$/, "$1***$2");
+const shortId = (id) => "..." + String (id).slice(-6);
+
 export async function run ({ env = process.env, fetchImpl = globalThis.fetch, now = () => Math.floor (Date.now() / 1000), log = console.log } = {}) {
   const stripeKey = env.STRIPE_API_KEY, resendKey = env.RESEND_API_KEY;
   if (! stripeKey || ! resendKey)
@@ -120,9 +124,9 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
     if (pi.metadata && pi.metadata.lumen_download_email) { ++result.skipped; continue; }       // already emailed
     if (pi.latest_charge && typeof pi.latest_charge === "object" && pi.latest_charge.refunded) { ++result.skipped; continue; } // refunded
     const to = (s.customer_details && s.customer_details.email) || pi.receipt_email;
-    if (! to) { log(`Skipping ${s.id}: no email address on the payment.`); ++result.skipped; continue; }
+    if (! to) { log(`Skipping ${shortId (s.id)}: no email address on the payment.`); ++result.skipped; continue; }
 
-    if (dryRun) { log(`[dry run] would email ${to} for ${s.id}`); ++result.sent; continue; }
+    if (dryRun) { log(`[dry run] would email ${maskEmail (to)} (${shortId (s.id)})`); ++result.sent; continue; }
     try
     {
       const mail = buildEmail ({ siteUrl: env.SITE_URL, name: s.customer_details && s.customer_details.name });
@@ -131,18 +135,18 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
         headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json", "Idempotency-Key": "lumen-download-" + s.id },
         body: JSON.stringify({ from, to: [to], subject: mail.subject, text: mail.text, html: mail.html, ...(env.REPLY_TO ? { reply_to: env.REPLY_TO } : {}) }),
       });
-      if (! res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      if (! res.ok) throw new Error(`Resend replied ${res.status}`);   // the reply body can repeat the address, so it is not logged
       await stripe("/payment_intents/" + pi.id, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: form ({ "metadata[lumen_download_email]": String (now()) }),
       });
-      log(`Emailed download links to ${to} (${s.id}).`);
+      log(`Emailed download links to ${maskEmail (to)} (${shortId (s.id)}).`);
       ++result.sent;
     }
     catch (e)
     {
-      log(`FAILED for ${to} (${s.id}): ${e.message}`);
+      log(`FAILED for ${maskEmail (to)} (${shortId (s.id)}): ${e.message}`);
       ++result.failed;
     }
   }

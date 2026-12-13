@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { run, buildEmail } from "../send-download-emails.mjs";
+import { run, buildEmail, maskEmail } from "../send-download-emails.mjs";
 
 const NOW = 1_800_000_000;
 const quiet = () => {};
@@ -133,6 +133,20 @@ test("only the chosen Payment Link, and only the chosen number of days", async (
   assert.equal(q.get("payment_link"), "plink_123");
   assert.equal(q.get("created[gte]"), String (NOW - 3 * 86400));
   assert.equal(q.get("status"), "complete");
+});
+
+test("run logs never show a full email address or a full Stripe id (the repository, and so its logs, are public)", async () => {
+  const lines = [];
+  const w = world ([session("alpha123456"), session("fails9876543", { customer_details: { email: "secret.person@example.com" } })]);
+  const orig = w.fetchImpl;
+  const mixed = async (url, init) => (String(url).includes("resend") && init.headers["Idempotency-Key"].endsWith("fails9876543")) ? new Response("no", { status: 500 }) : orig (url, init);
+  await run ({ env, fetchImpl: mixed, now: () => NOW, log: (l) => lines.push (l) });
+  await run ({ env: { ...env, DRY_RUN: "1" }, fetchImpl: orig, now: () => NOW, log: (l) => lines.push (l) });
+  const all = lines.join ("\n");
+  assert.ok (! /alpha123456@example\.com/.test (all) && ! all.includes ("secret.person@example.com"), "no full address in the log");
+  assert.ok (! all.includes ("cs_") && ! all.includes ("alpha123456") && ! all.includes ("fails9876543"), "no full session id in the log");
+  assert.ok (all.includes ("a***@example.com"), "masked address is shown");
+  assert.equal (maskEmail ("maxwellknecht1@gmail.com"), "m***@gmail.com");
 });
 
 test("a Stripe error stops the run clearly", async () => {
