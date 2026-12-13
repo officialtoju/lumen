@@ -135,6 +135,16 @@ test("only the chosen Payment Link, and only the chosen number of days", async (
   assert.equal(q.get("status"), "complete");
 });
 
+test("the log explains why payments were skipped", async () => {
+  const lines = [];
+  const list = [session("u1", { payment_status: "unpaid" }), session("r1", { payment_intent: { id: "pi_r", metadata: {}, latest_charge: { refunded: true } } }), session("e1", { customer_details: {} })];
+  const w = world (list);
+  await run ({ env, fetchImpl: w.fetchImpl, now: () => NOW, log: (l) => lines.push (l) });
+  const all = lines.join ("\n");
+  assert.ok (all.includes ("Found 3 completed"), all);
+  for (const why of ["not paid", "refunded", "no email address"]) assert.ok (all.includes (why), why);
+});
+
 test("run logs never show a full email address or a full Stripe id (the repository, and so its logs, are public)", async () => {
   const lines = [];
   const w = world ([session("alpha123456"), session("fails9876543", { customer_details: { email: "secret.person@example.com" } })]);

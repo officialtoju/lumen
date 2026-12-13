@@ -116,15 +116,17 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
     log("Note: LUMEN_PAYMENT_LINK_ID is not set, so every paid checkout on this Stripe account gets the Lumen email.");
 
   // 2. who still needs an email
-  const result = { sent: 0, failed: 0, skipped: 0, configured: true };
+  const result = { sent: 0, failed: 0, skipped: 0, configured: true, reasons: {} };
+  const skip = (why) => { ++result.skipped; result.reasons[why] = (result.reasons[why] || 0) + 1; };
   for (const s of sessions)
   {
     const pi = s.payment_intent;
-    if (s.payment_status !== "paid" || ! pi || typeof pi !== "object") { ++result.skipped; continue; }
-    if (pi.metadata && pi.metadata.lumen_download_email) { ++result.skipped; continue; }       // already emailed
-    if (pi.latest_charge && typeof pi.latest_charge === "object" && pi.latest_charge.refunded) { ++result.skipped; continue; } // refunded
+    if (s.payment_status !== "paid") { skip ("not paid (status: " + s.payment_status + ")"); continue; }
+    if (! pi || typeof pi !== "object") { skip ("no payment record on the checkout"); continue; }
+    if (pi.metadata && pi.metadata.lumen_download_email) { skip ("already emailed"); continue; }
+    if (pi.latest_charge && typeof pi.latest_charge === "object" && pi.latest_charge.refunded) { skip ("refunded"); continue; }
     const to = (s.customer_details && s.customer_details.email) || pi.receipt_email;
-    if (! to) { log(`Skipping ${shortId (s.id)}: no email address on the payment.`); ++result.skipped; continue; }
+    if (! to) { skip ("no email address on the payment"); continue; }
 
     if (dryRun) { log(`[dry run] would email ${maskEmail (to)} (${shortId (s.id)})`); ++result.sent; continue; }
     try
@@ -150,6 +152,8 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
       ++result.failed;
     }
   }
+  log(`Found ${sessions.length} completed checkout(s) in the last ${daysBack} days.`);
+  for (const [why, n] of Object.entries (result.reasons)) log(`  skipped ${n}: ${why}`);
   log(`Done. Sent ${result.sent}, skipped ${result.skipped}, failed ${result.failed}.`);
   return result;
 }
