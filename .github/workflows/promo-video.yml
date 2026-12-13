@@ -58,8 +58,10 @@ jobs:
             -map 0:v -map 1:a -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -movflags +faststart \
             -af "afade=t=in:d=0.05,afade=t=out:st=$FADE:d=1.2" -c:a aac -b:a 256k -shortest \
             out/Lumen-Promo.mp4
-          wait $RENDER
-          cat out/render.log | grep -v "^frame" | head -40
+          code=0; wait $RENDER || code=$?
+          echo "renderer exit code: $code"
+          grep -v "^frame" out/render.log || true
+          grep -q "^done:" out/render.log
           ffprobe -v error -show_entries format=duration:stream=codec_name,width,height -of compact out/Lumen-Promo.mp4
           mkdir -p out/stills
           for s in 0.8 2.2 3.5 4.6 6.2 7.8 8.6 9.6 10.6 11.6 13.0 14.4; do
