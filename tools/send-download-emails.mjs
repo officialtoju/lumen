@@ -127,7 +127,12 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
       try { pi = await stripe ("/payment_intents/" + pi + "?expand[]=latest_charge"); }
       catch (e) { skip ("could not read the payment: " + e.message.slice (0, 140)); continue; }
     }
-    if (! pi || typeof pi !== "object") { skip (`no payment record on the checkout (mode ${s.mode}, amount ${s.amount_total})`); continue; }
+    if (! pi || typeof pi !== "object")
+    {
+      const who = (s.customer_details && s.customer_details.email) ? maskEmail (s.customer_details.email) : "no email";
+      skip (`no payment record on the checkout (mode ${s.mode}, amount ${s.amount_total}): ${who}, ${shortId (s.id)}, ${new Date ((s.created || 0) * 1000).toISOString().slice (0, 10)}`);
+      continue;
+    }
     if (pi.metadata && pi.metadata.lumen_download_email) { skip ("already emailed"); continue; }
     if (pi.latest_charge && typeof pi.latest_charge === "object" && pi.latest_charge.refunded) { skip ("refunded"); continue; }
     const to = (s.customer_details && s.customer_details.email) || pi.receipt_email;
