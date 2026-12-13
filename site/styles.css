@@ -269,10 +269,10 @@ details p { margin: 0 0 20px; color: var(--grey-text); }
 .hype h2 { color: #fff; max-width: 760px; margin-inline: auto; }
 .hype .eyebrow { color: rgba(255,255,255,.8); }
 .hype .section-lead { color: rgba(255,255,255,.88); margin-inline: auto; }
-.hype-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; max-width: 720px; margin: 36px auto 0; }
+.hype-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; max-width: 1080px; margin: 36px auto 0; }
 .dm { margin: 0; background: #0b0e13; border-radius: 20px; padding: 18px 18px 14px; text-align: left;
   box-shadow: 0 30px 50px -28px rgba(7,12,40,.8); display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
-.dm img { display: block; width: 100%; height: auto; }
+.dm img { display: block; width: 100%; height: auto; margin-block: auto; }
 .dm figcaption { color: #8b93a7; font-size: 12.5px; }
 
 /* hero: rotating headline and trust block */
