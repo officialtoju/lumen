@@ -100,4 +100,20 @@ if(LUMEN_BUILD_RENDER)
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
+
+    # Promo video renderer (see .github/workflows/promo-video.yml)
+    juce_add_console_app(LumenPromo PRODUCT_NAME "LumenPromo")
+    target_sources(LumenPromo PRIVATE Tools/PromoVideo.cpp ${LUMEN_SOURCES})
+    target_compile_definitions(LumenPromo PRIVATE
+        ${LUMEN_LICENSE_DEFS}
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0)
+    target_link_libraries(LumenPromo
+        PRIVATE
+            juce::juce_audio_utils
+            juce::juce_cryptography
+            juce::juce_dsp
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
 endif()

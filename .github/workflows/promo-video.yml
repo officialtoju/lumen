@@ -1,0 +1,75 @@
+name: Promo video
+
+# Renders a vertical (1080x1920) Instagram Reel of the Lumen interface, cut to a beat.
+# Run it from the Actions tab (or the API) and download the "Lumen-Promo-Video" artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      beat:
+        description: "Path of the beat in the repo"
+        default: "(yeat) lumen 147 shunk.mp3"
+      bpm:
+        description: "Tempo of the beat"
+        default: "147"
+      start:
+        description: "Where in the beat the video starts, in seconds (auto = 2 bars before the biggest drop)"
+        default: "auto"
+
+jobs:
+  render:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev libfontconfig1-dev libgl1-mesa-dev xvfb ffmpeg fonts-dejavu-core fonts-inter
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUMEN_BUILD_RENDER=ON
+          cmake --build build --target LumenPromo --parallel 4
+      - name: Render
+        env:
+          BEAT: ${{ inputs.beat }}
+          BPM: ${{ inputs.bpm }}
+          START: ${{ inputs.start }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          ffmpeg -loglevel error -y -i "$BEAT" -ac 2 -ar 48000 -c:a pcm_s16le out/beat.wav
+          BIN=$(find build -type f -name LumenPromo -perm -u+x | head -1)
+          mkfifo out/frames.raw
+          # the renderer picks the start time first, so wait for info.txt before starting the encoder
+          xvfb-run -a "$BIN" out/beat.wav out/frames.raw out/info.txt "$BPM" "$START" 2> out/render.log &
+          RENDER=$!
+          for i in $(seq 1 600); do [ -s out/info.txt ] && break; sleep 0.2; done
+          cat out/info.txt
+          . out/info.txt
+          FADE=$(awk -v d="$duration" 'BEGIN { printf "%.3f", d - 1.2 }')
+          ffmpeg -loglevel warning -y \
+            -f rawvideo -pix_fmt bgra -s 1080x1920 -r 30 -i out/frames.raw \
+            -ss "$start" -t "$duration" -i out/beat.wav \
+            -map 0:v -map 1:a -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -movflags +faststart \
+            -af "afade=t=in:d=0.05,afade=t=out:st=$FADE:d=1.2" -c:a aac -b:a 256k -shortest \
+            out/Lumen-Promo.mp4
+          wait $RENDER
+          cat out/render.log | grep -v "^frame" | head -40
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height -of compact out/Lumen-Promo.mp4
+          mkdir -p out/stills
+          for s in 0.8 2.2 3.5 4.6 6.2 7.8 8.6 9.6 10.6 11.6 13.0 14.4; do
+            ffmpeg -loglevel error -y -ss $s -i out/Lumen-Promo.mp4 -frames:v 1 -vf scale=540:-1 out/stills/still-$s.jpg
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Promo-Video
+          path: out/Lumen-Promo.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Promo-Stills
+          path: |
+            out/stills
+            out/render.log
