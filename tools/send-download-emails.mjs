@@ -120,9 +120,14 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
   const skip = (why) => { ++result.skipped; result.reasons[why] = (result.reasons[why] || 0) + 1; };
   for (const s of sessions)
   {
-    const pi = s.payment_intent;
+    let pi = s.payment_intent;
     if (s.payment_status !== "paid") { skip ("not paid (status: " + s.payment_status + ")"); continue; }
-    if (! pi || typeof pi !== "object") { skip ("no payment record on the checkout"); continue; }
+    if (typeof pi === "string")   // Stripe sometimes sends only the id: fetch the whole payment record
+    {
+      try { pi = await stripe ("/payment_intents/" + pi + "?expand[]=latest_charge"); }
+      catch (e) { skip ("could not read the payment: " + e.message.slice (0, 140)); continue; }
+    }
+    if (! pi || typeof pi !== "object") { skip (`no payment record on the checkout (mode ${s.mode}, amount ${s.amount_total})`); continue; }
     if (pi.metadata && pi.metadata.lumen_download_email) { skip ("already emailed"); continue; }
     if (pi.latest_charge && typeof pi.latest_charge === "object" && pi.latest_charge.refunded) { skip ("refunded"); continue; }
     const to = (s.customer_details && s.customer_details.email) || pi.receipt_email;

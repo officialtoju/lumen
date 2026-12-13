@@ -27,11 +27,16 @@ function world (sessionList, { resendStatus = 200, pageSize = 100 } = {}) {
       const data = list.slice(0, pageSize);
       return new Response(JSON.stringify({ data, has_more: list.length > pageSize }), { status: 200 });
     }
+    if (u.hostname === "api.stripe.com" && u.pathname.startsWith("/v1/payment_intents/") && (init.method || "GET") === "GET") {
+      const id = u.pathname.split("/").pop();
+      const owner = sessionList.find((x) => x.paymentIntentFull && x.paymentIntentFull.id === id);
+      return new Response(JSON.stringify(owner.paymentIntentFull), { status: 200 });
+    }
     if (u.hostname === "api.stripe.com" && u.pathname.startsWith("/v1/payment_intents/")) {
       const id = u.pathname.split("/").pop();
       const body = new URLSearchParams(init.body);
-      const s = sessionList.find((x) => x.payment_intent.id === id);
-      s.payment_intent.metadata.lumen_download_email = body.get("metadata[lumen_download_email]");
+      const s = sessionList.find((x) => (x.paymentIntentFull || x.payment_intent).id === id);
+      (s.paymentIntentFull || s.payment_intent).metadata.lumen_download_email = body.get("metadata[lumen_download_email]");
       calls.marked.push(id);
       return new Response("{}", { status: 200 });
     }
@@ -133,6 +138,14 @@ test("only the chosen Payment Link, and only the chosen number of days", async (
   assert.equal(q.get("payment_link"), "plink_123");
   assert.equal(q.get("created[gte]"), String (NOW - 3 * 86400));
   assert.equal(q.get("status"), "complete");
+});
+
+test("when Stripe sends only the payment id, the full record is fetched and the buyer is emailed", async () => {
+  const full = { id: "pi_short", metadata: {}, latest_charge: { refunded: false } };
+  const w = world ([session("short1", { payment_intent: "pi_short", paymentIntentFull: full })]);
+  const r = await run ({ env, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(r.sent, 1);
+  assert.deepEqual(w.calls.marked, ["pi_short"]);
 });
 
 test("the log explains why payments were skipped", async () => {
