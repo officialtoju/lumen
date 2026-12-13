@@ -15,6 +15,9 @@ on:
       days_back:
         description: "How many days back to look"
         default: "14"
+      keep_checking:
+        description: "Keep checking every minute for this many minutes (0 = check once)"
+        default: "0"
 
 concurrency:
   group: send-download-emails
@@ -52,7 +55,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           DAYS_BACK: ${{ inputs.days_back }}
           STATE_FILE: state/sent.json
-          KEEP_CHECKING: ${{ github.event_name == 'schedule' && '55' || '0' }}
+          KEEP_CHECKING: ${{ github.event_name == 'schedule' && '55' || inputs.keep_checking || '0' }}
         run: |
           save() {
             [ "$DRY_RUN" = "1" ] && return 0
