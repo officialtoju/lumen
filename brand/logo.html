@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { width: 1080px; height: 1080px; overflow: hidden; }
+  svg { display: block; width: 1080px; height: 1080px; }
+  text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+
+  /* ---- variants (chosen with ?v=...) ---- */
+  body.profile { --bg1:#3b82f6; --bg2:#1d4ed8; --ring:#ffffff; --value:#bfdbfe; --orb1:#ffffff; --orb2:#93c5fd; --glow:#ffffff; --word:#ffffff; --sub:#dbeafe; --dot:#ffffff; }
+  body.light   { --bg1:#ffffff; --bg2:#eef1f6; --ring:#d5dbe5; --value:#2563eb; --orb1:#dbeafe; --orb2:#2563eb; --glow:#60a5fa; --word:#1d4ed8; --sub:#6b7689; --dot:#2563eb; }
+  body.dark    { --bg1:#161b25; --bg2:#0d1017; --ring:#2b3446; --value:#4f8cff; --orb1:#dbeafe; --orb2:#4f8cff; --glow:#4f8cff; --word:#9dbfff; --sub:#7b879c; --dot:#9dbfff; }
+  body.clear   { --bg1:transparent; --bg2:transparent; --ring:#cbd5e1; --value:#2563eb; --orb1:#dbeafe; --orb2:#2563eb; --glow:#60a5fa; --word:#1d4ed8; --sub:#6b7689; --dot:#2563eb; }
+</style>
+</head>
+<body class="profile">
+<svg viewBox="0 0 1080 1080" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="var(--bg1)"/>
+      <stop offset="1" stop-color="var(--bg2)"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="0.38" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="var(--orb1)"/>
+      <stop offset="1" stop-color="var(--orb2)"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="var(--glow)" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1080" height="1080" fill="url(#bg)"/>
+
+  <!-- soft glow behind the orb -->
+  <circle cx="540" cy="460" r="330" fill="url(#glow)"/>
+
+  <!-- knob ring: 270 degree track with the gap at the bottom -->
+  <path d="M 334.94 665.06 A 290 290 0 1 1 745.06 665.06" fill="none" stroke="var(--ring)" stroke-width="22" stroke-linecap="round"/>
+  <!-- value arc -->
+  <path d="M 334.94 665.06 A 290 290 0 0 1 685.00 208.85" fill="none" stroke="var(--value)" stroke-width="22" stroke-linecap="round"/>
+
+  <!-- the light -->
+  <circle cx="540" cy="460" r="170" fill="url(#orb)"/>
+  <circle cx="685.00" cy="208.85" r="19" fill="var(--dot)"/>
+
+  <!-- wordmark -->
+  <text x="555" y="905" text-anchor="middle" font-size="124" font-weight="800" letter-spacing="30" fill="var(--word)">LUMEN</text>
+  <text x="553" y="975" text-anchor="middle" font-size="38" font-weight="500" letter-spacing="26" fill="var(--sub)">AUDIO</text>
+</svg>
+<script>
+  const v = new URLSearchParams(location.search).get("v") || "profile";
+  document.body.className = v;
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+name = "lumen-license"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lumen-license"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+
+[vars]
+MAX_DEVICES = "2"
+PURCHASE_URL = "https://buy.stripe.com/00weVecaK02fdpM41q6Ri03"
+FROM_EMAIL = "Lumen <support@lumenaudiovst.com>"
+SITE_URL = "https://lumenaudiovst.com"
+ALLOWED_ORIGINS = "https://lumenaudiovst.com,https://www.lumenaudiovst.com,https://officialtoju.github.io"
+
+# Secrets (set with `npx wrangler secret put NAME`, never commit them):
+#   STRIPE_WEBHOOK_SECRET   from Stripe > Developers > Webhooks (starts with whsec_)
+#   ADMIN_TOKEN             a long random string only you know
+#   RESEND_API_KEY          optional, from resend.com, to email keys to buyers

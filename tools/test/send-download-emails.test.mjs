@@ -1,0 +1,141 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { run, buildEmail } from "../send-download-emails.mjs";
+
+const NOW = 1_800_000_000;
+const quiet = () => {};
+
+function session (id, over = {}) {
+  return {
+    id, payment_status: "paid", status: "complete",
+    customer_details: { email: `${id}@example.com`, name: "Max Knecht" },
+    payment_intent: { id: "pi_" + id, metadata: {}, latest_charge: { refunded: false }, receipt_email: null },
+    ...over,
+  };
+}
+
+// A fake Stripe + Resend. Marking a payment as emailed updates its metadata, like the real thing.
+function world (sessionList, { resendStatus = 200, pageSize = 100 } = {}) {
+  const calls = { stripe: [], resend: [], marked: [] };
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL (url);
+    if (u.hostname === "api.stripe.com" && u.pathname === "/v1/checkout/sessions") {
+      calls.stripe.push(u.search);
+      const start = u.searchParams.get("starting_after");
+      let list = sessionList;
+      if (start) list = sessionList.slice(sessionList.findIndex((s) => s.id === start) + 1);
+      const data = list.slice(0, pageSize);
+      return new Response(JSON.stringify({ data, has_more: list.length > pageSize }), { status: 200 });
+    }
+    if (u.hostname === "api.stripe.com" && u.pathname.startsWith("/v1/payment_intents/")) {
+      const id = u.pathname.split("/").pop();
+      const body = new URLSearchParams(init.body);
+      const s = sessionList.find((x) => x.payment_intent.id === id);
+      s.payment_intent.metadata.lumen_download_email = body.get("metadata[lumen_download_email]");
+      calls.marked.push(id);
+      return new Response("{}", { status: 200 });
+    }
+    if (u.hostname === "api.resend.com") {
+      calls.resend.push({ headers: init.headers, body: JSON.parse(init.body) });
+      return new Response(resendStatus === 200 ? "{}" : "nope", { status: resendStatus });
+    }
+    throw new Error("unexpected request " + url);
+  };
+  return { fetchImpl, calls };
+}
+const env = { STRIPE_API_KEY: "rk_test_x", RESEND_API_KEY: "re_x", SITE_URL: "https://lumenaudiovst.com" };
+
+test("email has both download links, install steps, the refund link and the right sender", async () => {
+  const m = buildEmail ({ siteUrl: "https://lumenaudiovst.com/", name: "Max Knecht" });
+  assert.match(m.text, /^Hi Max,/);
+  for (const part of ["releases/latest/download/Lumen-macOS.zip", "releases/latest/download/Lumen-Windows.zip", "lumenaudiovst.com/thanks.html",
+                      "legal/refunds.html", "Options > Manage plugins", "up to 2 of your computers"])
+    assert.ok(m.text.includes(part), part);
+  assert.ok(m.html.includes('href="https://github.com/officialtoju/lumen/releases/latest/download/Lumen-macOS.zip"'));
+  assert.ok(! m.text.includes("//thanks"), "no double slash from a trailing slash in SITE_URL");
+});
+
+test("does nothing, and says so, until Stripe and Resend keys are added", async () => {
+  const w = world ([session("a")]);
+  const r = await run ({ env: {}, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(r.configured, false);
+  assert.equal(w.calls.stripe.length + w.calls.resend.length, 0);
+});
+
+test("emails a new buyer once, then never again", async () => {
+  const list = [session("max")];
+  const w = world (list);
+  const first = await run ({ env, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(first.sent, 1);
+  assert.deepEqual(w.calls.resend[0].body.to, ["max@example.com"]);
+  assert.equal(w.calls.resend[0].headers["Idempotency-Key"], "lumen-download-max");
+  assert.deepEqual(w.calls.marked, ["pi_max"]);
+  const second = await run ({ env, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(second.sent, 0);
+  assert.equal(w.calls.resend.length, 1, "no second email");
+});
+
+test("catches up on buyers who were missed (several, across pages)", async () => {
+  const list = Array.from({ length: 5 }, (_, i) => session("s" + i));
+  const w = world (list, { pageSize: 2 });
+  const r = await run ({ env, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(r.sent, 5);
+  assert.equal(new Set(w.calls.resend.map((c) => c.body.to[0])).size, 5);
+});
+
+test("skips unpaid, refunded, already-emailed and address-less payments", async () => {
+  const list = [
+    session("unpaid", { payment_status: "unpaid" }),
+    session("refunded", { payment_intent: { id: "pi_r", metadata: {}, latest_charge: { refunded: true } } }),
+    session("done", { payment_intent: { id: "pi_d", metadata: { lumen_download_email: "1" }, latest_charge: { refunded: false } } }),
+    session("noemail", { customer_details: {} }),
+    session("ok"),
+  ];
+  const w = world (list);
+  const r = await run ({ env, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(r.sent, 1);
+  assert.equal(r.skipped, 4);
+  assert.deepEqual(w.calls.resend.map((c) => c.body.to[0]), ["ok@example.com"]);
+});
+
+test("a failed send is reported, not marked as sent, and retried next time", async () => {
+  const list = [session("a")];
+  const bad = world (list, { resendStatus: 500 });
+  const r1 = await run ({ env, fetchImpl: bad.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(r1.failed, 1);
+  assert.equal(bad.calls.marked.length, 0);
+  const good = world (list);
+  const r2 = await run ({ env, fetchImpl: good.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(r2.sent, 1);
+});
+
+test("one bad payment doesn't stop the others", async () => {
+  const list = [session("a"), session("b")];
+  const w = world (list);
+  const orig = w.fetchImpl;
+  let n = 0;
+  const flaky = async (url, init) => { if (String(url).includes("resend") && ++n === 1) return new Response("err", { status: 500 }); return orig (url, init); };
+  const r = await run ({ env, fetchImpl: flaky, now: () => NOW, log: quiet });
+  assert.equal(r.failed, 1); assert.equal(r.sent, 1);
+});
+
+test("dry run sends and marks nothing", async () => {
+  const w = world ([session("a")]);
+  const r = await run ({ env: { ...env, DRY_RUN: "1" }, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal(r.sent, 1);
+  assert.equal(w.calls.resend.length, 0); assert.equal(w.calls.marked.length, 0);
+});
+
+test("only the chosen Payment Link, and only the chosen number of days", async () => {
+  const w = world ([session("a")]);
+  await run ({ env: { ...env, LUMEN_PAYMENT_LINK_ID: "plink_123", DAYS_BACK: "3" }, fetchImpl: w.fetchImpl, now: () => NOW, log: quiet });
+  const q = new URLSearchParams (w.calls.stripe[0]);
+  assert.equal(q.get("payment_link"), "plink_123");
+  assert.equal(q.get("created[gte]"), String (NOW - 3 * 86400));
+  assert.equal(q.get("status"), "complete");
+});
+
+test("a Stripe error stops the run clearly", async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({ error: { message: "Invalid API Key" } }), { status: 401 });
+  await assert.rejects (run ({ env, fetchImpl, now: () => NOW, log: quiet }), /Invalid API Key/);
+});
