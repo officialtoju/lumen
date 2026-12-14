@@ -328,3 +328,37 @@ test("emailed status: bad session ids are rejected", async () => {
   assert.equal((await t.call("GET", "/v1/emailed?session_id=nope")).status, 400);
   t.restore();
 });
+
+test("backup delivery (/admin/deliver): needs the admin token, sends the key once", async () => {
+  const t = setup();
+  const body = { sessionId: "cs_test_backup12345", email: "late@example.com", name: "Late Buyer", paymentIntent: "pi_9" };
+  assert.equal((await t.call("POST", "/admin/deliver", body)).status, 401);
+  const r = await t.admin("POST", "/admin/deliver", body);
+  assert.equal(r.status, 200); assert.equal(r.body.created, true); assert.equal(r.body.emailed, true);
+  const mail = JSON.parse(t.sent[0].init.body);
+  assert.equal(mail.subject, "Your Lumen download and licence key");
+  const key = mail.text.match(/LUMEN(-[A-Z0-9]{5}){4}/)[0];
+  assert.ok(mail.html.includes(key));
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(1) })).status, 200);
+  assert.equal((await t.admin("POST", "/admin/deliver", body)).body.duplicate, true);
+  assert.equal(t.sent.length, 1);
+  // the webhook for the same checkout arriving later doesn't send a second email either
+  const ev = paidSession("cs_test_backup12345"); ev.id = "evt_late";
+  assert.equal((await stripeEvent(t.env, t.call, ev)).body.duplicate, true);
+  assert.equal(t.sent.length, 1);
+  t.restore();
+});
+
+test("a key that was never delivered gets a fresh key once its temporary copy is gone", async () => {
+  const t = setup();
+  t.mail.status = 500;
+  await stripeEvent(t.env, t.call, paidSession());                           // key created, email failed
+  t.env.DB.raw.prepare("DELETE FROM sessions").run();                        // 24 hours later
+  t.mail.status = 200;
+  const r = await t.admin("POST", "/admin/deliver", { sessionId: "cs_test_abc1234567", email: "buyer@example.com" });
+  assert.equal(r.body.emailed, true);
+  const key = JSON.parse(t.sent[t.sent.length - 1].init.body).text.match(/LUMEN(-[A-Z0-9]{5}){4}/)[0];
+  assert.equal((await t.call("POST", "/v1/activate", { key, deviceId: device(1) })).status, 200);
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM licenses").get().n, 1);
+  t.restore();
+});

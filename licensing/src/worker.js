@@ -243,51 +243,54 @@ async function createLicense(env, { email, session, paymentIntent, source, note,
   return key;
 }
 
-// Keys switched off in the plugin (KEYS_ENABLED not "1"): the plain download email, same as the backup checker sends.
-// Keys switched on: the download links plus the buyer's licence key.
+// The download email; with the buyer's licence key in it when keys are switched on (KEYS_ENABLED = "1").
 async function sendBuyerEmail(env, session, key) {
   const to = session.customer_details.email;
-  const resendHeaders = { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "lumen-download-" + session.id };
-  if (env.KEYS_ENABLED !== "1" || !key) {
-    const mail = buildEmail({ siteUrl: env.SITE_URL, name: session.customer_details.name });
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST", headers: resendHeaders,
-      body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [to], subject: mail.subject, text: mail.text, html: mail.html,
-                             ...(env.REPLY_TO ? { reply_to: env.REPLY_TO } : {}) }),
-    });
-    return res.ok;
-  }
-  return sendKeyEmail(env, to, key, resendHeaders);
-}
-
-async function sendKeyEmail(env, to, key, headers) {
-  if (!env.RESEND_API_KEY || !to) return false;
-  const site = env.SITE_URL || "https://lumenaudiovst.com";
-  const dl = env.RELEASE_BASE || "https://github.com/officialtoju/lumen/releases/latest/download";
-  const text = [
-    "Thank you for buying Lumen!",
-    "",
-    "Your licence key:",
-    key,
-    "",
-    "1. Download Lumen (these links always give you the newest version):",
-    "   Mac: " + dl + "/Lumen-macOS.zip",
-    "   Windows: " + dl + "/Lumen-Windows.zip",
-    "   Or pick your computer on your download page: " + site + "/thanks.html",
-    "2. Open Lumen, click License, paste the key and click Activate.",
-    "",
-    "Your key works on up to 2 of your own computers. Please keep it private.",
-    "You can ask for a refund within 4 days of buying: " + site + "/legal/refunds.html",
-    "",
-    "Questions? Reply to this email or write to support@lumenaudiovst.com.",
-  ].join("\n");
+  const withKey = env.KEYS_ENABLED === "1" ? key : null;
+  const mail = buildEmail({ siteUrl: env.SITE_URL, name: session.customer_details.name, key: withKey });
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers,
-    body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [to], subject: "Your Lumen download and licence key", text,
+    headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": (withKey ? "lumen-key-" : "lumen-download-") + session.id },
+    body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [to], subject: mail.subject, text: mail.text, html: mail.html,
                            ...(env.REPLY_TO ? { reply_to: env.REPLY_TO } : {}) }),
   });
   return res.ok;
+}
+
+// Makes sure a checkout has a licence and its buyer has been emailed (once). Used by the Stripe webhook and by the
+// backup checker on GitHub (/admin/deliver). Returns ok: false only when the email could not be sent.
+async function deliver(env, { id, email, name, paymentIntent }, now) {
+  let created = false;
+  let key = null;
+  const existing = await env.DB.prepare("SELECT id FROM licenses WHERE stripe_session = ?1").bind(id).first();
+  if (!existing) {
+    key = await createLicense(env, { email, session: id, paymentIntent, source: "stripe" }, now);
+    created = true;
+  } else {
+    const row = await env.DB.prepare("SELECT license_key FROM sessions WHERE session_id = ?1").bind(id).first();
+    key = row ? row.license_key : null;
+  }
+
+  const done = await env.DB.prepare("SELECT at FROM emailed WHERE session_id = ?1").bind(id).first();
+  if (done) return { ok: true, created, emailed: true, duplicate: true };
+
+  if (existing && !key) {
+    // the temporary copy of the key is gone and the buyer never got it: give this licence a fresh key
+    key = generateKey();
+    const newId = await sha256Hex(key);
+    await env.DB.prepare("DELETE FROM devices WHERE license_id = ?1").bind(existing.id).run();
+    await env.DB.prepare("UPDATE licenses SET id = ?1 WHERE id = ?2").bind(newId, existing.id).run();
+  }
+  if (created || (existing && key))
+    await env.DB.prepare("INSERT OR REPLACE INTO sessions (session_id, license_key, expires_at) VALUES (?1, ?2, ?3)").bind(id, key, now + DAY).run();
+
+  if (!email || !env.RESEND_API_KEY) return { ok: true, created, emailed: false };
+  let ok = false;
+  try { ok = await sendBuyerEmail(env, { id, customer_details: { email, name } }, key); }
+  catch (e) { console.error("email failed", e && e.message); }
+  if (!ok) return { ok: false, created, emailed: false };
+  await env.DB.prepare("INSERT OR IGNORE INTO emailed (session_id, at) VALUES (?1, ?2)").bind(id, now).run();
+  return { ok: true, created, emailed: true };
 }
 
 async function stripeWebhook(request, env, ctx, now) {
@@ -313,33 +316,14 @@ async function stripeWebhook(request, env, ctx, now) {
     const free = obj.payment_status === "no_payment_required" && obj.amount_total === 0;
     if (obj.payment_status !== "paid" && !free) return json({ ok: true, ignored: "unpaid" }, 200);
     if (env.PAYMENT_LINK_ID && obj.payment_link !== env.PAYMENT_LINK_ID) return json({ ok: true, ignored: "other_product" }, 200);
-    const email = obj.customer_details && obj.customer_details.email;
-
-    let created = false;
-    let key = null;
-    const existing = await env.DB.prepare("SELECT id FROM licenses WHERE stripe_session = ?1").bind(obj.id).first();
-    if (!existing) {
-      key = await createLicense(env, { email, session: obj.id, paymentIntent: obj.payment_intent, source: "stripe" }, now);
-      await env.DB.prepare("INSERT OR REPLACE INTO sessions (session_id, license_key, expires_at) VALUES (?1, ?2, ?3)").bind(obj.id, key, now + DAY).run();
-      created = true;
-    } else {
-      const row = await env.DB.prepare("SELECT license_key FROM sessions WHERE session_id = ?1").bind(obj.id).first();
-      key = row ? row.license_key : null;
-    }
-
-    const done = await env.DB.prepare("SELECT at FROM emailed WHERE session_id = ?1").bind(obj.id).first();
-    if (done) return json({ ok: true, duplicate: true }, 200);
-    if (!email || !env.RESEND_API_KEY) return json({ ok: true, created, emailed: false }, 200);
-
-    let ok = false;
-    try { ok = await sendBuyerEmail(env, obj, key); } catch (e) { console.error("email failed", e && e.message); }
-    if (!ok) {
+    const r = await deliver(env, { id: obj.id, email: obj.customer_details && obj.customer_details.email,
+                                   name: obj.customer_details && obj.customer_details.name, paymentIntent: obj.payment_intent }, now);
+    if (!r.ok) {
       // let Stripe send the event again later (it retries for up to 3 days); the backup checker also picks it up
       await env.DB.prepare("DELETE FROM events WHERE id = ?1").bind(event.id).run();
       return fail(502, "email_failed");
     }
-    await env.DB.prepare("INSERT OR IGNORE INTO emailed (session_id, at) VALUES (?1, ?2)").bind(obj.id, now).run();
-    return json({ ok: true, created, emailed: true }, 200);
+    return json({ ok: true, created: r.created, emailed: r.emailed, ...(r.duplicate ? { duplicate: true } : {}) }, 200);
   }
 
   if (type === "charge.refunded") {
@@ -380,6 +364,15 @@ async function admin(request, env, url, now) {
   if (request.method !== "POST") return fail(405, "method_not_allowed");
   const { body, error } = await readJson(request);
   if (error) return error;
+
+  if (path === "/admin/deliver") {
+    const id = typeof body.sessionId === "string" ? body.sessionId : "";
+    if (!SESSION_RE.test(id)) return fail(400, "bad_session");
+    const email = typeof body.email === "string" ? body.email.trim() : "";
+    if (!email.includes("@")) return fail(400, "email_required");
+    const r = await deliver(env, { id, email, name: cleanText(body.name, 80), paymentIntent: typeof body.paymentIntent === "string" ? body.paymentIntent : null }, now);
+    return r.ok ? json({ ok: true, created: r.created, emailed: r.emailed, duplicate: !!r.duplicate }, 200) : fail(502, "email_failed");
+  }
 
   if (path === "/admin/create") {
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";

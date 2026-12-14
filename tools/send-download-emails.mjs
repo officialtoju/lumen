@@ -19,6 +19,8 @@
 //            DAYS_BACK              how far back to look (default 14)
 //   INSTANT_SERVER_URL  the instant sender (licence server). When set, this checker is only the backup: it waits
 //            3 minutes after a checkout, then asks the server whether the buyer was emailed, and only emails them if not.
+//   KEYS_ON=1   Lumen needs licence keys: buyers the server missed are delivered through the server (/admin/deliver,
+//            with ADMIN_TOKEN) so they get their key. This checker never sends an email without a key then.
 //   STATE_FILE  path of the saved list of free orders already emailed (the workflow keeps it on the email-state branch)
 //   DRY_RUN=1  shows who would get an email, and sends nothing.
 
@@ -82,17 +84,6 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
   const result = { sent: 0, failed: 0, skipped: 0, configured: true, reasons: {} };
   const skip = (why) => { ++result.skipped; result.reasons[why] = (result.reasons[why] || 0) + 1; };
 
-  // sends the email; returns true when it was accepted
-  const sendMail = async (s, to) => {
-    const mail = buildEmail ({ siteUrl: env.SITE_URL, name: s.customer_details && s.customer_details.name });
-    const res = await fetchImpl(RESEND, {
-      method: "POST",
-      headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json", "Idempotency-Key": "lumen-download-" + s.id },
-      body: JSON.stringify({ from, to: [to], subject: mail.subject, text: mail.text, html: mail.html, ...(env.REPLY_TO ? { reply_to: env.REPLY_TO } : {}) }),
-    });
-    if (! res.ok) throw new Error(`Resend replied ${res.status}`);   // the reply body can repeat the address, so it is not logged
-  };
-
   // the instant sender handles new checkouts; this asks it whether it already emailed one
   const instant = (env.INSTANT_SERVER_URL || "").replace(/\/$/, "");
   const instantStatus = async (s) => {
@@ -105,6 +96,30 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
       return res.ok && body.emailed === true ? "done" : "no";
     }
     catch { return "no"; }   // server unreachable: send it from here
+  };
+
+  const keysOn = env.KEYS_ON === "1";
+  // sends the email; throws when it was not accepted
+  const sendMail = async (s, to) => {
+    if (keysOn)
+    {
+      if (! instant || ! env.ADMIN_TOKEN) throw new Error ("licence keys are on but the licence server isn't reachable");
+      const res = await fetchImpl (instant + "/admin/deliver", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + env.ADMIN_TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify ({ sessionId: s.id, email: to, name: s.customer_details && s.customer_details.name,
+                                paymentIntent: s.payment_intent && typeof s.payment_intent === "object" ? s.payment_intent.id : s.payment_intent }),
+      });
+      if (! res.ok) throw new Error (`licence server replied ${res.status}`);
+      return;
+    }
+    const mail = buildEmail ({ siteUrl: env.SITE_URL, name: s.customer_details && s.customer_details.name });
+    const res = await fetchImpl(RESEND, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json", "Idempotency-Key": "lumen-download-" + s.id },
+      body: JSON.stringify({ from, to: [to], subject: mail.subject, text: mail.text, html: mail.html, ...(env.REPLY_TO ? { reply_to: env.REPLY_TO } : {}) }),
+    });
+    if (! res.ok) throw new Error(`Resend replied ${res.status}`);   // the reply body can repeat the address, so it is not logged
   };
 
   for (const s of sessions)

@@ -549,7 +549,7 @@ void LicensePanel::refresh()
                            " (open Lumen there, click License, then Deactivate this computer).";
     else if (ok) text = "Key: " + license.getMaskedKey() + "\nThank you for buying Lumen.";
     else if (msg.isNotEmpty()) text = msg;
-    else text = "Paste the licence key from your purchase email. One key works on 2 of your computers.";
+    else text = "Lumen needs a licence key to make sound. Paste the key from your purchase email. One key works on 2 of your computers.";
     body.setText (text, juce::dontSendNotification);
     hint.setText (limit ? "Can't reach your other computers? Enter the email you bought with and we'll free them up." : "", juce::dontSendNotification);
 
@@ -561,7 +561,7 @@ void LicensePanel::refresh()
     emailEdit.setVisible (limit); freeBtn.setVisible (limit); buy2.setVisible (limit); otherKeyBtn.setVisible (limit);
     deactivateBtn.setVisible (ok);
     closeBtn.setVisible (! busy);
-    closeBtn.setButtonText (ok ? "Close" : limit ? "Not now" : "Continue in demo mode");
+    closeBtn.setButtonText (ok ? "Close" : "Not now");
 
     for (auto* b : { &primary, &buy2, &freeBtn })
     {
