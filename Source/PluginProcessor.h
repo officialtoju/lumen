@@ -67,7 +67,6 @@ public:
     std::atomic<float> uiScale { 0.78f }; // editor size, saved with the project
     std::atomic<bool> darkSkin { false }; // saved with the project
     lumen::LicenseManager& getLicense() { return license; }
-    static constexpr double demoSeconds = 45.0; // unlicensed copies go quiet after this much sound
     // tests can change the licence settings (fake server, temp folder) before a processor is created
     static inline std::function<void (lumen::LicenseManager::Options&)> licenseOptionsHook;
     std::atomic<int> glowMode { 11 };       // ambient glow colour (11 = off), saved with the project
@@ -98,7 +97,6 @@ private:
     float delayTimeSmoothed = 375.0f, tremPhase = 0.0f;
     float dlyLp[2] {}, dlyHp[2] {};
     juce::SmoothedValue<float> masterGain, demoGain;
-    juce::int64 demoSamples = 0;
     bool licenseStarted = false;
     lumen::LicenseManager license;
     double sr = 44100.0;

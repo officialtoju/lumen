@@ -502,9 +502,8 @@ inline void licensedBuildTests (const juce::File& outDir)
         LumenProcessor p; p.setPlayConfigDetails (0, 2, 48000.0, 512); p.prepareToPlay (48000.0, 512);
         for (int i = 0; i < p.getNumPresets(); ++i) if (p.getPresetName (i) == "Midnight Haze") p.loadPreset (i);
         float first, last;
-        render (p, 70.0, first, last);
-        check ("without a key: plays at first", first > 0.01f, juce::String (first, 3));
-        check ("without a key: goes quiet after the demo time", last < 1.0e-4f, juce::String (last, 6));
+        render (p, 10.0, first, last);
+        check ("without a key: no sound at all", first < 1.0e-4f && last < 1.0e-4f, juce::String (first, 6));
     }
     {
         LumenProcessor p; p.setPlayConfigDetails (0, 2, 48000.0, 512); p.prepareToPlay (48000.0, 512);
@@ -512,8 +511,8 @@ inline void licensedBuildTests (const juce::File& outDir)
         p.getLicense().activate (K1);
         check ("fake purchase activates the processor's licence", p.getLicense().isUsable());
         float first, last;
-        render (p, 70.0, first, last);
-        check ("with a key: still plays after the demo time", first > 0.01f && last > 0.01f, juce::String (last, 3));
+        render (p, 10.0, first, last);
+        check ("with a key: plays", first > 0.01f && last > 0.01f, juce::String (last, 3));
     }
     {   // screenshots of the licence panels for review
         const std::pair<const char*, int> shots[] = { { "unlicensed", 0 }, { "limit", 1 }, { "licensed", 2 } };

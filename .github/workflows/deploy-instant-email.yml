@@ -83,9 +83,11 @@ jobs:
           PAYMENT_LINK_ID: ${{ vars.LUMEN_PAYMENT_LINK_ID }}
           REPLY_TO: ${{ vars.REPLY_TO }}
           FROM_EMAIL: ${{ vars.FROM_EMAIL }}
-          KEYS_ENABLED: ${{ vars.LUMEN_LICENSE_URL != '' && '1' || '0' }}
+          LICENSE_URL: ${{ vars.LUMEN_LICENSE_URL }}
         run: |
           set -euo pipefail
+          KEYS_ENABLED=1; [ "$LICENSE_URL" = "off" ] && KEYS_ENABLED=0
+          echo "Licence keys in emails: $KEYS_ENABLED"
           args=(--var "KEYS_ENABLED:$KEYS_ENABLED" --var "SITE_URL:https://lumenaudiovst.com")
           [ -n "$PAYMENT_LINK_ID" ] && args+=(--var "PAYMENT_LINK_ID:$PAYMENT_LINK_ID")
           [ -n "$REPLY_TO" ] && args+=(--var "REPLY_TO:$REPLY_TO")
@@ -101,7 +103,9 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          [ -n "$ADMIN_TOKEN" ] || ADMIN_TOKEN=$(openssl rand -hex 32)   # admin routes stay locked unless you set LUMEN_ADMIN_TOKEN
+          # the backup checker works out the same token from the Cloudflare token (or uses LUMEN_ADMIN_TOKEN)
+          [ -n "$ADMIN_TOKEN" ] || ADMIN_TOKEN=$(printf 'lumen-admin:%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-64)
+          echo "::add-mask::$ADMIN_TOKEN"
           f=$(mktemp)
           jq -n --arg r "$RESEND_API_KEY" --arg s "$STRIPE_WEBHOOK_SECRET" --arg a "$ADMIN_TOKEN" \
             '{RESEND_API_KEY: $r, ADMIN_TOKEN: $a} + (if $s == "" then {} else {STRIPE_WEBHOOK_SECRET: $s} end)' > "$f"

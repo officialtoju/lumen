@@ -3,5 +3,5 @@
 // Never put a Stripe secret key (sk_live_...) in this file.
 window.LUMEN_CHECKOUT_URL = "https://buy.stripe.com/00weVecaK02fdpM41q6Ri03";
 
-// Licence server (set after you deploy licensing/). Leave empty until then: the thank-you page hides the key box.
-window.LUMEN_LICENSE_API = "";
+// Licence server: the thank-you page shows the buyer's key from here (it must match licensing/server-url.txt).
+window.LUMEN_LICENSE_API = "https://lumen-license.lumenaudio.workers.dev";

@@ -261,3 +261,32 @@ test("backup mode: if the instant sender can't be reached, buyers are still emai
   const r = await run ({ env: instantEnv, fetchImpl: i.fetchImpl, now: () => NOW, log: quiet });
   assert.equal (r.sent, 1);
 });
+
+test("keys on: a missed buyer is delivered through the licence server (with a key), never emailed directly", async () => {
+  const stateFile = tmpState();
+  const list = [session ("cs_paid", { created: NOW - 600 }), { ...free ("cs_free"), created: NOW - 600 }];
+  const w = world (list);
+  const delivered = [];
+  const fetchImpl = async (url, init) => {
+    const u = new URL (url);
+    if (u.hostname === "instant.test" && u.pathname === "/v1/emailed") return new Response (JSON.stringify ({ ok: true, emailed: false }), { status: 200 });
+    if (u.hostname === "instant.test" && u.pathname === "/admin/deliver") {
+      assert.equal (init.headers.Authorization, "Bearer adm");
+      delivered.push (JSON.parse (init.body)); return new Response ("{}", { status: 200 });
+    }
+    return w.fetchImpl (url, init);
+  };
+  const r = await run ({ env: { ...instantEnv, KEYS_ON: "1", ADMIN_TOKEN: "adm", STATE_FILE: stateFile }, fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r.sent, 2);
+  assert.equal (w.calls.resend.length, 0, "no keyless emails");
+  assert.deepEqual (delivered.map ((d) => d.sessionId).sort(), ["cs_free", "cs_paid"]);
+  assert.equal (delivered.find ((d) => d.sessionId === "cs_paid").paymentIntent, "pi_cs_paid");
+  assert.deepEqual (w.calls.marked, ["pi_cs_paid"]);
+});
+
+test("keys on and the licence server is down: nothing is sent or marked, so it's retried", async () => {
+  const w = world ([session ("cs_x", { created: NOW - 600 })]); const i = withInstant (w, [], { down: true });
+  const r = await run ({ env: { ...instantEnv, KEYS_ON: "1", ADMIN_TOKEN: "adm" }, fetchImpl: i.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r.sent, 0); assert.equal (r.failed, 1);
+  assert.equal (w.calls.resend.length, 0); assert.equal (w.calls.marked.length, 0);
+});

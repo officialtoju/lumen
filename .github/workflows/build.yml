@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   # Builds the plugin for each OS and checks it loads in a host (pluginval).
-  # Licence keys are turned on in the release builds when the repo variable LUMEN_LICENSE_URL is set
-  # (GitHub repo > Settings > Secrets and variables > Actions > Variables). Without it, no key is required.
+  # Licence keys are ON: builds talk to the licence server in licensing/server-url.txt.
+  # To switch keys off, set the repo variable LUMEN_LICENSE_URL to "off" (or to another server's address to use that).
   build:
     strategy:
       fail-fast: false
@@ -45,11 +45,13 @@ jobs:
         shell: bash
         run: |
           ARGS=""
+          [ -n "$LICENSE_URL" ] || LICENSE_URL=$(tr -d ' \r\n' < licensing/server-url.txt)
+          [ "$LICENSE_URL" = "off" ] && LICENSE_URL=""
           if [ -n "$LICENSE_URL" ]; then
             echo "Licence keys ON, server: $LICENSE_URL"
             ARGS="-DLUMEN_LICENSING=ON -DLUMEN_LICENSE_URL=$LICENSE_URL"
           else
-            echo "Licence keys OFF (LUMEN_LICENSE_URL is not set)"
+            echo "Licence keys OFF"
           fi
           cmake -B build -DCMAKE_BUILD_TYPE=Release $ARGS
 

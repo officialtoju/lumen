@@ -191,8 +191,8 @@ void LumenProcessor::prepareToPlay (double sampleRate, int)
     delayBuffer.setSize (2, (int) (sampleRate * 2.0) + 1);
     delayTimeSmoothed = pv ("delayTime");
     masterGain.reset (sampleRate, 0.05);
-    demoGain.reset (sampleRate, 0.5);
-    demoGain.setCurrentAndTargetValue (1.0f);
+    demoGain.reset (sampleRate, 0.05);
+    demoGain.setCurrentAndTargetValue (LUMEN_LICENSING && ! license.isUsable() ? 0.0f : 1.0f);
    #if LUMEN_LICENSING
     if (! licenseStarted) { licenseStarted = true; license.start(); } // checks the saved key; no network unless one is saved
    #endif
@@ -329,13 +329,11 @@ void LumenProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         engine.handleMidi ((*it).getMessage(), p);
 }
 
-// Without a valid licence Lumen plays for 45 seconds of sound, then fades out (reload the project for another go).
+// Without a valid licence key Lumen makes no sound. Activating a key fades the sound in (no restart needed).
 void LumenProcessor::applyDemoLimit (juce::AudioBuffer<float>& buffer)
 {
     const int n = buffer.getNumSamples();
-    const bool usable = license.isUsable();
-    if (! usable && buffer.getMagnitude (0, n) > 1.0e-4f) demoSamples += n;
-    demoGain.setTargetValue ((! usable && (double) demoSamples > sr * demoSeconds) ? 0.0f : 1.0f);
+    demoGain.setTargetValue (license.isUsable() ? 1.0f : 0.0f);
     if (! demoGain.isSmoothing() && demoGain.getTargetValue() == 1.0f) return;
     for (int i = 0; i < n; ++i)
     {

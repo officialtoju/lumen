@@ -10,7 +10,7 @@ How to sell Lumen to customers worldwide. Prices and rules were checked in Decem
 | Website | Live at https://officialtoju.github.io/lumen/ (and lumenaudiovst.com once the DNS records are in) |
 | Checkout | Stripe Payment Link, $49.99 |
 | Policies: license, privacy and data, refunds (4 days), international use | Written. On the website under `/legal/` and as `.txt` files inside the zips |
-| Licence keys (2 computers per key, prompt to buy more) | Built and tested. **Not switched on yet**: it needs you to deploy the licence server (section 3) |
+| Licence keys (2 computers per key, prompt to buy more) | **On from v1.8.0.** Server: licensing/server-url.txt. Lumen makes no sound until a key is entered. Older versions (v1.0 to v1.7.1) stay key-free |
 | Domain, business email, Instagram | Your tasks (sections 6 and 7) |
 
 ## 1. What you have to decide or do (checklist)
@@ -34,7 +34,7 @@ Lumen  --activate / check-->  Licence server  (2 computers per key; a 3rd gets a
 Refund or chargeback in Stripe  --webhook-->  Licence server switches that key off
 ```
 
-Because the plugin needs a key, the downloads can stay public on GitHub. The files don't work without a key (after 45 seconds of sound they fade out).
+Because the plugin needs a key, the downloads can stay public on GitHub. The files make no sound without a key.
 
 ## 3a. Emailing the download links to buyers (set this up first)
 
