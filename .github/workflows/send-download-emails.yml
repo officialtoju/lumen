@@ -44,6 +44,23 @@ jobs:
       # GitHub starts scheduled runs late (often only once an hour), so each scheduled run keeps checking
       # every minute for about 55 minutes. The next run waits in the queue and takes over when this one ends.
       # Manual runs (Actions tab / API) check once.
+      # When the instant sender (Cloudflare, see deploy-instant-email.yml) is live, this job becomes its backup:
+      # it leaves new checkouts to it and only emails buyers it missed.
+      - name: Find the instant sender
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "Instant sender not set up; this job sends every email."; exit 0; }
+          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+                "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+          url="https://lumen-license.$sub.workers.dev"
+          if [ -n "$sub" ] && curl -fsS --max-time 10 "$url/health" 2>/dev/null | grep -q '"ok":true'; then
+            echo "Instant sender is live; this job is the backup."
+            echo "INSTANT_SERVER_URL=$url" >> "$GITHUB_ENV"
+          else
+            echo "Instant sender not reachable; this job sends every email."
+          fi
       - name: Email new buyers
         env:
           STRIPE_API_KEY: ${{ secrets.STRIPE_API_KEY }}

@@ -5,8 +5,11 @@
 //   POST /v1/deactivate     {key, deviceId}                      -> frees this computer's slot
 //   POST /v1/reset-devices  {key, email}                         -> frees all slots (owner's email must match, max 3 per 30 days)
 //   GET  /v1/session-key?session_id=cs_...                       -> the key for a new purchase (thank-you page)
+//   GET  /v1/emailed?session_id=cs_...                           -> has this checkout been emailed? (used by the backup checker)
 //   POST /webhook/stripe                                         -> creates keys after payment, revokes after refund/dispute
 //   POST /admin/create | /admin/revoke | /admin/reset ; GET /admin/lookup   (Bearer ADMIN_TOKEN)
+
+import { buildEmail } from "../../tools/download-email.mjs";
 
 const KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
 const KEY_RE = /^LUMEN(-[A-HJ-NP-Z2-9]{5}){4}$/;
@@ -99,6 +102,7 @@ export async function handle(request, env, ctx = {}, now = Math.floor(Date.now()
     if (path.startsWith("/admin/")) return withCors(await admin(request, env, url, now));
 
     if (path === "/v1/session-key" && request.method === "GET") return withCors(await sessionKey(env, url, now));
+    if (path === "/v1/emailed" && request.method === "GET") return withCors(await emailedStatus(env, url));
     if (request.method === "POST" && path.startsWith("/v1/")) {
       const { body, error } = await readJson(request);
       if (error) return withCors(error);
@@ -202,6 +206,13 @@ async function resetDevices(env, body, now) {
   return json({ ok: true }, 200);
 }
 
+async function emailedStatus(env, url) {
+  const sid = url.searchParams.get("session_id") || "";
+  if (!SESSION_RE.test(sid)) return fail(400, "bad_session");
+  const row = await env.DB.prepare("SELECT at FROM emailed WHERE session_id = ?1").bind(sid).first();
+  return json({ ok: true, emailed: !!row }, 200);
+}
+
 async function sessionKey(env, url, now) {
   const sid = url.searchParams.get("session_id") || "";
   if (!SESSION_RE.test(sid)) return fail(400, "bad_session");
@@ -232,7 +243,24 @@ async function createLicense(env, { email, session, paymentIntent, source, note,
   return key;
 }
 
-async function sendKeyEmail(env, to, key) {
+// Keys switched off in the plugin (KEYS_ENABLED not "1"): the plain download email, same as the backup checker sends.
+// Keys switched on: the download links plus the buyer's licence key.
+async function sendBuyerEmail(env, session, key) {
+  const to = session.customer_details.email;
+  const resendHeaders = { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "lumen-download-" + session.id };
+  if (env.KEYS_ENABLED !== "1" || !key) {
+    const mail = buildEmail({ siteUrl: env.SITE_URL, name: session.customer_details.name });
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST", headers: resendHeaders,
+      body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [to], subject: mail.subject, text: mail.text, html: mail.html,
+                             ...(env.REPLY_TO ? { reply_to: env.REPLY_TO } : {}) }),
+    });
+    return res.ok;
+  }
+  return sendKeyEmail(env, to, key, resendHeaders);
+}
+
+async function sendKeyEmail(env, to, key, headers) {
   if (!env.RESEND_API_KEY || !to) return false;
   const site = env.SITE_URL || "https://lumenaudiovst.com";
   const dl = env.RELEASE_BASE || "https://github.com/officialtoju/lumen/releases/latest/download";
@@ -255,8 +283,9 @@ async function sendKeyEmail(env, to, key) {
   ].join("\n");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [to], subject: "Your Lumen download and licence key", text }),
+    headers,
+    body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [to], subject: "Your Lumen download and licence key", text,
+                           ...(env.REPLY_TO ? { reply_to: env.REPLY_TO } : {}) }),
   });
   return res.ok;
 }
@@ -280,15 +309,37 @@ async function stripeWebhook(request, env, ctx, now) {
   await env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?1").bind(now).run();
 
   if (type === "checkout.session.completed" || type === "checkout.session.async_payment_succeeded") {
-    if (obj.payment_status !== "paid") return json({ ok: true, ignored: "unpaid" }, 200);
-    const already = await env.DB.prepare("SELECT id FROM licenses WHERE stripe_session = ?1").bind(obj.id).first();
-    if (already) return json({ ok: true, duplicate: true }, 200);
+    // free orders (100% promo code) arrive as "no_payment_required"
+    const free = obj.payment_status === "no_payment_required" && obj.amount_total === 0;
+    if (obj.payment_status !== "paid" && !free) return json({ ok: true, ignored: "unpaid" }, 200);
+    if (env.PAYMENT_LINK_ID && obj.payment_link !== env.PAYMENT_LINK_ID) return json({ ok: true, ignored: "other_product" }, 200);
     const email = obj.customer_details && obj.customer_details.email;
-    const key = await createLicense(env, { email, session: obj.id, paymentIntent: obj.payment_intent, source: "stripe" }, now);
-    await env.DB.prepare("INSERT OR REPLACE INTO sessions (session_id, license_key, expires_at) VALUES (?1, ?2, ?3)").bind(obj.id, key, now + DAY).run();
-    const send = sendKeyEmail(env, email, key).catch((e) => console.error("email failed", e));
-    if (ctx && ctx.waitUntil) ctx.waitUntil(send); else await send;
-    return json({ ok: true, created: true }, 200);
+
+    let created = false;
+    let key = null;
+    const existing = await env.DB.prepare("SELECT id FROM licenses WHERE stripe_session = ?1").bind(obj.id).first();
+    if (!existing) {
+      key = await createLicense(env, { email, session: obj.id, paymentIntent: obj.payment_intent, source: "stripe" }, now);
+      await env.DB.prepare("INSERT OR REPLACE INTO sessions (session_id, license_key, expires_at) VALUES (?1, ?2, ?3)").bind(obj.id, key, now + DAY).run();
+      created = true;
+    } else {
+      const row = await env.DB.prepare("SELECT license_key FROM sessions WHERE session_id = ?1").bind(obj.id).first();
+      key = row ? row.license_key : null;
+    }
+
+    const done = await env.DB.prepare("SELECT at FROM emailed WHERE session_id = ?1").bind(obj.id).first();
+    if (done) return json({ ok: true, duplicate: true }, 200);
+    if (!email || !env.RESEND_API_KEY) return json({ ok: true, created, emailed: false }, 200);
+
+    let ok = false;
+    try { ok = await sendBuyerEmail(env, obj, key); } catch (e) { console.error("email failed", e && e.message); }
+    if (!ok) {
+      // let Stripe send the event again later (it retries for up to 3 days); the backup checker also picks it up
+      await env.DB.prepare("DELETE FROM events WHERE id = ?1").bind(event.id).run();
+      return fail(502, "email_failed");
+    }
+    await env.DB.prepare("INSERT OR IGNORE INTO emailed (session_id, at) VALUES (?1, ?2)").bind(obj.id, now).run();
+    return json({ ok: true, created, emailed: true }, 200);
   }
 
   if (type === "charge.refunded") {

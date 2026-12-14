@@ -215,3 +215,49 @@ test("a Stripe error stops the run clearly", async () => {
   const fetchImpl = async () => new Response(JSON.stringify({ error: { message: "Invalid API Key" } }), { status: 401 });
   await assert.rejects (run ({ env, fetchImpl, now: () => NOW, log: quiet }), /Invalid API Key/);
 });
+
+// ---- backup mode: the instant sender (licence server) handles new checkouts
+function withInstant (w, emailedIds, { down = false } = {}) {
+  const asked = [];
+  const fetchImpl = async (url, init) => {
+    const u = new URL (url);
+    if (u.hostname === "instant.test") {
+      if (down) throw new Error ("connection refused");
+      const id = u.searchParams.get ("session_id"); asked.push (id);
+      return new Response (JSON.stringify ({ ok: true, emailed: emailedIds.includes (id) }), { status: 200 });
+    }
+    return w.fetchImpl (url, init);
+  };
+  return { fetchImpl, asked };
+}
+const instantEnv = { ...env, INSTANT_SERVER_URL: "https://instant.test/" };
+
+test("backup mode: checkouts the instant sender emailed are marked, not emailed again", async () => {
+  const stateFile = tmpState();
+  const list = [session ("cs_paid", { created: NOW - 600 }), { ...free ("cs_free"), created: NOW - 600 }];
+  const w = world (list); const i = withInstant (w, ["cs_paid", "cs_free"]);
+  const r = await run ({ env: { ...instantEnv, STATE_FILE: stateFile }, fetchImpl: i.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r.sent, 0);
+  assert.equal (w.calls.resend.length, 0);
+  assert.deepEqual (w.calls.marked, ["pi_cs_paid"], "paid one marked on Stripe");
+  assert.equal (JSON.parse (fs.readFileSync (stateFile, "utf8")).length, 1, "free one remembered");
+  assert.equal (r.reasons["already emailed by the instant sender"], 2);
+});
+
+test("backup mode: brand-new checkouts are left to the instant sender for 3 minutes", async () => {
+  const w = world ([session ("cs_new", { created: NOW - 60 })]); const i = withInstant (w, []);
+  const r = await run ({ env: instantEnv, fetchImpl: i.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r.sent, 0); assert.equal (i.asked.length, 0);
+});
+
+test("backup mode: a buyer the instant sender missed is emailed from here", async () => {
+  const w = world ([session ("cs_missed", { created: NOW - 600 })]); const i = withInstant (w, []);
+  const r = await run ({ env: instantEnv, fetchImpl: i.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r.sent, 1); assert.equal (w.calls.resend.length, 1);
+});
+
+test("backup mode: if the instant sender can't be reached, buyers are still emailed", async () => {
+  const w = world ([session ("cs_x", { created: NOW - 600 })]); const i = withInstant (w, [], { down: true });
+  const r = await run ({ env: instantEnv, fetchImpl: i.fetchImpl, now: () => NOW, log: quiet });
+  assert.equal (r.sent, 1);
+});

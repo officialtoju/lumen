@@ -1,0 +1,126 @@
+name: Deploy instant emails
+
+# Puts the licence server (licensing/) on your Cloudflare account. Stripe tells it about every new checkout the
+# moment it happens, and it emails the buyer their download links within seconds.
+#
+# Needs these repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, RESEND_API_KEY, and (after you add
+# the Stripe webhook) STRIPE_WEBHOOK_SECRET. Optional: LUMEN_ADMIN_TOKEN. See docs/LAUNCH.md.
+# Runs by itself when the server code changes, or by hand from the Actions tab.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "licensing/**"
+      - "tools/download-email.mjs"
+      - ".github/workflows/deploy-instant-email.yml"
+
+concurrency:
+  group: deploy-instant-email
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check the Cloudflare secrets
+        id: ready
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare isn't connected yet: add the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. Nothing to do."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.go == 'yes'
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.go == 'yes'
+        with:
+          node-version: 22
+      - name: Test the server
+        if: steps.ready.outputs.go == 'yes'
+        working-directory: licensing
+        run: node --test test/worker.test.mjs
+      - name: Make sure the account has a workers.dev address
+        if: steps.ready.outputs.go == 'yes'
+        id: sub
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | jq -r '.result.subdomain // empty' || true)
+          if [ -z "$sub" ]; then
+            for try in lumenaudio lumenaudiovst lumen-audio-vst "lumenaudio-$RANDOM"; do
+              if curl -fsS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+                   --data "{\"subdomain\":\"$try\"}" "$api" > /dev/null; then sub=$try; break; fi
+            done
+          fi
+          [ -n "$sub" ] || { echo "Could not read or create the workers.dev address. Check the token's permissions."; exit 1; }
+          echo "workers.dev address: $sub.workers.dev"
+          echo "sub=$sub" >> "$GITHUB_OUTPUT"
+      - name: Create the database (first time only) and its tables
+        if: steps.ready.outputs.go == 'yes'
+        working-directory: licensing
+        run: |
+          set -euo pipefail
+          W="npx --yes wrangler@4"
+          id=$($W d1 list --json | jq -r '.[] | select(.name == "lumen-license") | .uuid' | head -1)
+          if [ -z "$id" ]; then
+            $W d1 create lumen-license
+            id=$($W d1 list --json | jq -r '.[] | select(.name == "lumen-license") | .uuid' | head -1)
+          fi
+          [ -n "$id" ] || { echo "Could not find or create the database"; exit 1; }
+          sed -i "s/REPLACE_WITH_ID_FROM_wrangler_d1_create/$id/" wrangler.toml
+          $W d1 execute lumen-license --remote --file=schema.sql
+      - name: Deploy
+        if: steps.ready.outputs.go == 'yes'
+        working-directory: licensing
+        env:
+          PAYMENT_LINK_ID: ${{ vars.LUMEN_PAYMENT_LINK_ID }}
+          REPLY_TO: ${{ vars.REPLY_TO }}
+          FROM_EMAIL: ${{ vars.FROM_EMAIL }}
+          KEYS_ENABLED: ${{ vars.LUMEN_LICENSE_URL != '' && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          args=(--var "KEYS_ENABLED:$KEYS_ENABLED" --var "SITE_URL:https://lumenaudiovst.com")
+          [ -n "$PAYMENT_LINK_ID" ] && args+=(--var "PAYMENT_LINK_ID:$PAYMENT_LINK_ID")
+          [ -n "$REPLY_TO" ] && args+=(--var "REPLY_TO:$REPLY_TO")
+          [ -n "$FROM_EMAIL" ] && args+=(--var "FROM_EMAIL:$FROM_EMAIL")
+          npx --yes wrangler@4 deploy "${args[@]}"
+      - name: Set the server's secrets
+        if: steps.ready.outputs.go == 'yes'
+        working-directory: licensing
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          ADMIN_TOKEN: ${{ secrets.LUMEN_ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "$ADMIN_TOKEN" ] || ADMIN_TOKEN=$(openssl rand -hex 32)   # admin routes stay locked unless you set LUMEN_ADMIN_TOKEN
+          f=$(mktemp)
+          jq -n --arg r "$RESEND_API_KEY" --arg s "$STRIPE_WEBHOOK_SECRET" --arg a "$ADMIN_TOKEN" \
+            '{RESEND_API_KEY: $r, ADMIN_TOKEN: $a} + (if $s == "" then {} else {STRIPE_WEBHOOK_SECRET: $s} end)' > "$f"
+          npx --yes wrangler@4 secret bulk "$f"
+          rm -f "$f"
+      - name: Check it's live
+        if: steps.ready.outputs.go == 'yes'
+        env:
+          SUB: ${{ steps.sub.outputs.sub }}
+          HAS_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET != '' }}
+        run: |
+          url="https://lumen-license.$SUB.workers.dev"
+          for i in $(seq 1 30); do
+            curl -fsS "$url/health" 2>/dev/null | grep -q '"ok":true' && { ok=1; break; }
+            sleep 10
+          done
+          [ -n "${ok:-}" ] || { echo "The server didn't answer at $url yet. A brand-new workers.dev address can take a few minutes; run this again."; exit 1; }
+          echo "The instant email server is live."
+          echo "Stripe webhook address: $url/webhook/stripe"
+          if [ "$HAS_WEBHOOK_SECRET" != "true" ]; then
+            echo "NEXT: add that address as a webhook in Stripe, save its signing secret (whsec_...) as the GitHub secret STRIPE_WEBHOOK_SECRET, then run this workflow again."
+          fi
