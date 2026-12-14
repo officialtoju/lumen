@@ -10,11 +10,12 @@ const device = (n) => String(n).padStart(2, "0").repeat(32); // 64 hex chars
 function setup(extra = {}) {
   const sent = [];
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url, init) => { sent.push({ url, init }); return new Response("{}", { status: 200 }); };
+  const mail = { status: 200 };
+  globalThis.fetch = async (url, init) => { sent.push({ url, init }); return new Response("{}", { status: mail.status }); };
   const env = {
     DB: makeDb(), MAX_DEVICES: "2", PURCHASE_URL: "https://buy.example/lumen",
     STRIPE_WEBHOOK_SECRET: SECRET, ADMIN_TOKEN: "admin-secret", RESEND_API_KEY: "re_test",
-    ALLOWED_ORIGINS: "https://lumenaudiovst.com", ...extra,
+    ALLOWED_ORIGINS: "https://lumenaudiovst.com", KEYS_ENABLED: "1", ...extra,
   };
   const call = async (method, path, body, headers = {}, at = NOW) => {
     const init = { method, headers: { "Content-Type": "application/json", ...headers } };
@@ -24,7 +25,7 @@ function setup(extra = {}) {
   };
   const admin = (method, path, body) => call(method, path, body, { Authorization: "Bearer admin-secret" });
   const newKey = async (email = "buyer@example.com") => (await admin("POST", "/admin/create", { email })).body.key;
-  return { env, call, admin, newKey, sent, restore: () => { globalThis.fetch = realFetch; } };
+  return { env, call, admin, newKey, sent, mail, restore: () => { globalThis.fetch = realFetch; } };
 }
 
 async function stripeEvent(env, call, event, at = NOW, secret = SECRET) {
@@ -269,5 +270,61 @@ test("country is recorded but the IP address is not", async () => {
   const row = t.env.DB.raw.prepare("SELECT * FROM devices").get();
   assert.equal(row.country, "DE");
   assert.ok(!JSON.stringify(row).includes("203.0.113.9"));
+  t.restore();
+});
+
+test("keys switched off: the buyer gets the plain download email, with no key in it", async () => {
+  const t = setup({ KEYS_ENABLED: "0", REPLY_TO: "support@lumenaudiovst.com" });
+  const ev = paidSession(); ev.data.object.customer_details.name = "Max Knecht";
+  assert.equal((await stripeEvent(t.env, t.call, ev)).body.emailed, true);
+  const payload = JSON.parse(t.sent[0].init.body);
+  assert.equal(payload.subject, "Your Lumen download");
+  assert.ok(payload.text.startsWith("Hi Max,"));
+  assert.ok(!/LUMEN(-[A-Z0-9]{5}){4}/.test(payload.text), "no key while keys are off");
+  assert.ok(payload.html.includes("Lumen-Windows.zip") && payload.html.includes("Lumen-macOS.zip"));
+  assert.equal(payload.reply_to, "support@lumenaudiovst.com");
+  assert.equal(t.sent[0].init.headers["Idempotency-Key"], "lumen-download-cs_test_abc1234567");
+  t.restore();
+});
+
+test("free orders (100% promo code) are emailed too", async () => {
+  const t = setup({ KEYS_ENABLED: "0" });
+  const ev = paidSession(); Object.assign(ev.data.object, { payment_status: "no_payment_required", amount_total: 0, payment_intent: null });
+  assert.equal((await stripeEvent(t.env, t.call, ev)).body.emailed, true);
+  assert.equal(t.sent.length, 1);
+  t.restore();
+});
+
+test("checkouts for other products are ignored when PAYMENT_LINK_ID is set", async () => {
+  const t = setup({ PAYMENT_LINK_ID: "plink_lumen" });
+  const other = paidSession(); other.data.object.payment_link = "plink_other";
+  assert.equal((await stripeEvent(t.env, t.call, other)).body.ignored, "other_product");
+  const lumen = paidSession("cs_test_lumen123456"); lumen.id = "evt_lumen"; lumen.data.object.payment_link = "plink_lumen";
+  assert.equal((await stripeEvent(t.env, t.call, lumen)).body.emailed, true);
+  assert.equal(t.sent.length, 1);
+  t.restore();
+});
+
+test("if the email fails, Stripe's retry sends it, with the same key and only one email", async () => {
+  const t = setup();
+  t.mail.status = 500;
+  assert.equal((await stripeEvent(t.env, t.call, paidSession())).status, 502);
+  assert.equal((await t.call("GET", "/v1/emailed?session_id=cs_test_abc1234567")).body.emailed, false);
+  t.mail.status = 200;
+  const retry = await stripeEvent(t.env, t.call, paidSession());   // Stripe re-sends the same event
+  assert.equal(retry.status, 200); assert.equal(retry.body.emailed, true);
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM licenses").get().n, 1);
+  const k1 = JSON.parse(t.sent[0].init.body).text.match(/LUMEN(-[A-Z0-9]{5}){4}/)[0];
+  const k2 = JSON.parse(t.sent[1].init.body).text.match(/LUMEN(-[A-Z0-9]{5}){4}/)[0];
+  assert.equal(k1, k2);
+  assert.equal((await t.call("GET", "/v1/emailed?session_id=cs_test_abc1234567")).body.emailed, true);
+  assert.equal((await stripeEvent(t.env, t.call, paidSession())).body.duplicate, true);
+  assert.equal(t.sent.length, 2);
+  t.restore();
+});
+
+test("emailed status: bad session ids are rejected", async () => {
+  const t = setup();
+  assert.equal((await t.call("GET", "/v1/emailed?session_id=nope")).status, 400);
   t.restore();
 });

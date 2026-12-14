@@ -55,6 +55,25 @@ If you later switch on the licence server (section 3), it sends the emails inste
 
 **Also set the Payment Link's "After payment" redirect** (Stripe > Payment Links > your link > After payment > Don't show confirmation page) to `https://lumenaudiovst.com/thanks.html`, so buyers also land on the download page straight away.
 
+## 3b. Instant download emails (Cloudflare)
+
+The job in 3a checks Stripe every minute, but GitHub sometimes starts it late. For an email within seconds,
+Stripe notifies the licence server (licensing/) on Cloudflare the moment someone checks out.
+
+1. Cloudflare: create a free account. My Profile > API Tokens > Create Custom Token with Account > Workers Scripts > Edit,
+   Account > D1 > Edit, Account > Account Settings > Read, for your account only. No zone access needed.
+2. GitHub secrets: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID`.
+3. Actions > "Deploy instant emails" > Run workflow. The log ends with the Stripe webhook address
+   (`https://lumen-license.<name>.workers.dev/webhook/stripe`).
+4. Stripe > Developers > Webhooks > Add endpoint: that address, events `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
+   Copy the signing secret (`whsec_...`) into the GitHub secret `STRIPE_WEBHOOK_SECRET`.
+5. Run "Deploy instant emails" again.
+
+The job from 3a keeps running as a backup: it leaves new checkouts to the server for 3 minutes, asks it whether the
+buyer was emailed, and only emails the buyers it missed. Until licence keys are switched on (`LUMEN_LICENSE_URL`),
+the server sends the same download email as the backup, without a key.
+
 ## 3. The licence keys (2 computers per key)
 
 What a customer sees:

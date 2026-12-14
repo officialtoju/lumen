@@ -39,3 +39,9 @@ CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY,
   at INTEGER NOT NULL
 );
+
+-- Checkouts whose buyer has been emailed (so the backup checker on GitHub doesn't email them again).
+CREATE TABLE IF NOT EXISTS emailed (
+  session_id TEXT PRIMARY KEY,
+  at INTEGER NOT NULL
+);

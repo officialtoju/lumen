@@ -17,6 +17,8 @@
 //            FROM_EMAIL             e.g. "Lumen <support@lumenaudiovst.com>"
 //            REPLY_TO               e.g. support@lumenaudiovst.com
 //            DAYS_BACK              how far back to look (default 14)
+//   INSTANT_SERVER_URL  the instant sender (licence server). When set, this checker is only the backup: it waits
+//            3 minutes after a checkout, then asks the server whether the buyer was emailed, and only emails them if not.
 //   STATE_FILE  path of the saved list of free orders already emailed (the workflow keeps it on the email-state branch)
 //   DRY_RUN=1  shows who would get an email, and sends nothing.
 
@@ -25,59 +27,8 @@ import fs from "node:fs";
 
 const STRIPE = "https://api.stripe.com/v1";
 const RESEND = "https://api.resend.com/emails";
-const RELEASES = "https://github.com/officialtoju/lumen/releases/latest/download";
-
-export function buildEmail ({ siteUrl, name }) {
-  const site = (siteUrl || "https://lumenaudiovst.com").replace(/\/$/, "");
-  const hello = name ? `Hi ${name.split(" ")[0]},` : "Hi,";
-  const mac = `${RELEASES}/Lumen-macOS.zip`, win = `${RELEASES}/Lumen-Windows.zip`;
-  const text = [
-    hello,
-    "",
-    "Thank you for buying Lumen! Here are your downloads. They always give you the newest version.",
-    "",
-    "Mac (Apple Silicon and Intel):",
-    mac,
-    "",
-    "Windows 10/11 (64-bit):",
-    win,
-    "",
-    "Or open your download page and pick your computer there:",
-    `${site}/thanks.html`,
-    "",
-    "Install in a minute:",
-    "1. Unzip the file.",
-    "2. Copy Lumen.vst3 into your VST3 folder (Mac: ~/Library/Audio/Plug-Ins/VST3/, Windows: C:\\Program Files\\Common Files\\VST3\\).",
-    "   Logic on Mac: copy Lumen.component to ~/Library/Audio/Plug-Ins/Components/.",
-    "3. Rescan plugins in your DAW. In FL Studio: Options > Manage plugins > Find installed plugins.",
-    "The zip also has a READ-ME-FIRST.txt with the same steps.",
-    "",
-    "Your licence works on up to 2 of your computers. You can ask for a refund within 4 days of buying:",
-    `${site}/legal/refunds.html`,
-    "",
-    "Need help? Just reply to this email.",
-    "",
-    "Lumen Audio",
-  ].join("\n");
-
-  const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1e293b;line-height:1.55;max-width:560px">
-<p>${hello}</p>
-<p>Thank you for buying <strong>Lumen</strong>! Here are your downloads. They always give you the newest version.</p>
-<p><a href="${mac}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px">Download for Mac</a>
-&nbsp; <a href="${win}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px">Download for Windows</a></p>
-<p>Prefer a page? <a href="${site}/thanks.html">Open your download page</a>.</p>
-<p><strong>Install in a minute</strong></p>
-<ol>
-<li>Unzip the file.</li>
-<li>Copy <code>Lumen.vst3</code> into your VST3 folder (Mac: <code>~/Library/Audio/Plug-Ins/VST3/</code>, Windows: <code>C:\\Program Files\\Common Files\\VST3\\</code>). Logic on Mac: copy <code>Lumen.component</code> to <code>~/Library/Audio/Plug-Ins/Components/</code>.</li>
-<li>Rescan plugins in your DAW. In FL Studio: Options &rarr; Manage plugins &rarr; Find installed plugins.</li>
-</ol>
-<p>The zip also has a READ-ME-FIRST.txt with the same steps.</p>
-<p>Your licence works on up to 2 of your computers. You can ask for a <a href="${site}/legal/refunds.html">refund within 4 days</a> of buying.</p>
-<p>Need help? Just reply to this email.</p>
-<p>Lumen Audio</p></div>`;
-  return { subject: "Your Lumen download", text, html };
-}
+import { buildEmail } from "./download-email.mjs";
+export { buildEmail };
 
 const form = (obj) => new URLSearchParams(obj).toString();
 
@@ -142,6 +93,20 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
     if (! res.ok) throw new Error(`Resend replied ${res.status}`);   // the reply body can repeat the address, so it is not logged
   };
 
+  // the instant sender handles new checkouts; this asks it whether it already emailed one
+  const instant = (env.INSTANT_SERVER_URL || "").replace(/\/$/, "");
+  const instantStatus = async (s) => {
+    if (! instant) return "no";
+    if (s.created && s.created > now() - 180) return "wait";
+    try
+    {
+      const res = await fetchImpl (instant + "/v1/emailed?session_id=" + encodeURIComponent (s.id));
+      const body = await res.json().catch (() => ({}));
+      return res.ok && body.emailed === true ? "done" : "no";
+    }
+    catch { return "no"; }   // server unreachable: send it from here
+  };
+
   for (const s of sessions)
   {
     let pi = s.payment_intent;
@@ -167,6 +132,9 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
         skip ("free order from a buyer who is already being emailed");
         continue;
       }
+      const st = await instantStatus (s);
+      if (st === "wait") { skip ("new checkout, left to the instant sender for 3 minutes"); continue; }
+      if (st === "done") { if (! dryRun) { sentFree.add (key); stateChanged = true; } skip ("already emailed by the instant sender"); continue; }
       if (dryRun) { log(`[dry run] would email ${maskEmail (email)} (free order, ${shortId (s.id)})`); ++result.sent; emailedThisRun.add (email.toLowerCase()); continue; }
       try
       {
@@ -185,6 +153,16 @@ export async function run ({ env = process.env, fetchImpl = globalThis.fetch, no
     const to = email || pi.receipt_email;
     if (! to) { skip ("no email address on the payment"); continue; }
 
+    const st = await instantStatus (s);
+    if (st === "wait") { skip ("new checkout, left to the instant sender for 3 minutes"); continue; }
+    if (st === "done")
+    {
+      if (! dryRun)
+        await stripe("/payment_intents/" + pi.id, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                                                    body: form ({ "metadata[lumen_download_email]": String (now()) }) }).catch (() => {});
+      skip ("already emailed by the instant sender");
+      continue;
+    }
     if (dryRun) { log(`[dry run] would email ${maskEmail (to)} (${shortId (s.id)})`); ++result.sent; continue; }
     try
     {
