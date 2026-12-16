@@ -1,7 +1,7 @@
 LUMEN: READ ME FIRST
 ====================
 
-Thank you for buying Lumen. Version 1.x
+Thank you for choosing Lumen. Version 1.x. (This guide is the same for the full version and the free trial. The trial files are called Lumen Trial.)
 
 1. Install
 ----------
@@ -14,12 +14,20 @@ Windows (10 or 11, 64-bit)
 
 Mac (Apple Silicon or Intel)
 
-1. For FL Studio and Ableton Live, copy Lumen.vst3 into ~/Library/Audio/Plug-Ins/VST3/.
-2. For Logic Pro, copy Lumen.component into ~/Library/Audio/Plug-Ins/Components/, then restart Logic. If it doesn't show up, open Logic's Plug-In Manager and choose Reset & Rescan Selection.
-3. If macOS blocks the plugin, open Terminal and run:
-   xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Lumen.vst3
-   Do the same for the Lumen.component path if you installed it.
-4. Rescan plugins in your DAW.
+1. Unzip the download.
+2. In Finder, press Shift + Command + G, paste ~/Library/Audio/Plug-Ins/VST3 and press Enter. Drag Lumen.vst3 into that folder (FL Studio, Ableton Live and most DAWs use this one).
+3. For Logic Pro, do the same with ~/Library/Audio/Plug-Ins/Components and Lumen.component. To run Lumen without a DAW, drag Lumen.app into your Applications folder.
+4. Unblock Lumen. macOS only lets you open apps from the App Store and identified developers. Lumen isn't on that list yet, so macOS blocks it, or your DAW doesn't show it. The next three steps take 30 seconds. First open Terminal: press Command + Space, type Terminal and press Enter.
+5. Copy this whole line, paste it into Terminal and press Enter: find ~/Library/Audio/Plug-Ins /Applications -maxdepth 2 -iname "Lumen*" -exec xattr -dr com.apple.quarantine {} \;
+6. Nothing is printed when it works. That is normal. The line only removes the "downloaded from the internet" mark from Lumen's files. It doesn't change any of your Mac's security settings.
+7. Restart your DAW and rescan plugins. FL Studio: Options > Manage plugins > Find installed plugins. Ableton Live: Preferences > Plug-ins, then Rescan. Logic Pro: Logic Pro > Settings > Plug-in Manager, select Lumen, click Reset & Rescan Selection.
+
+Still blocked? Two more things to try:
+
+- Open System Settings > Privacy & Security, scroll down to the Security section, find the message about Lumen and click Open Anyway. Then try again.
+- If macOS says Lumen is "damaged", run this line in Terminal, then try again: find ~/Library/Audio/Plug-Ins /Applications -maxdepth 2 -iname "Lumen*" -exec codesign --force --deep --sign - {} \;
+
+The same steps, with a button that copies the line: https://lumenaudiovst.com/mac-help.html
 
 You can also run Lumen.exe (Windows) or Lumen.app (Mac) without a DAW.
 

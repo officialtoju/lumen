@@ -1,6 +1,8 @@
 // The download email. Shared by the backup checker (tools/send-download-emails.mjs) and the instant sender
 // (licensing/src/worker.js), so buyers get the same email either way. No Node-only imports: it runs in a Worker too.
 
+import { macHelpText, macHelpHtml } from "./mac-help.mjs";
+
 export const RELEASES = "https://github.com/officialtoju/lumen/releases/latest/download";
 
 // key: the buyer's licence key, when Lumen asks for one (otherwise left out)
@@ -39,6 +41,8 @@ export function buildEmail ({ siteUrl, name, key }) {
     ...(key ? ["4. Open Lumen, paste your licence key and click Activate."] : []),
     "The zip also has a READ-ME-FIRST.txt with the same steps.",
     "",
+    ...macHelpText (site),
+    "",
     "Your licence works on up to 2 of your computers. You can ask for a refund within 4 days of buying:",
     `${site}/legal/refunds.html`,
     "",
@@ -64,6 +68,7 @@ ${key ? `<p style="margin:18px 0 6px"><strong>Your licence key</strong></p>
 ${key ? "<li>Open Lumen, paste your licence key and click <strong>Activate</strong>.</li>" : ""}
 </ol>
 <p>The zip also has a READ-ME-FIRST.txt with the same steps.</p>
+${macHelpHtml (site)}
 <p>Your licence works on up to 2 of your computers. You can ask for a <a href="${site}/legal/refunds.html">refund within 4 days</a> of buying.</p>
 <p>Need help? Just reply to this email.</p>
 <p>Lumen Audio</p></div>`;

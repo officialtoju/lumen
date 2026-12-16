@@ -45,6 +45,41 @@ std::vector<Event> phraseFor (const juce::String& category, double sr)
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+
+   #if LUMEN_TRIAL
+    // The free trial build: check what it offers and take a picture of its window.
+    if (argc > 1 && juce::String (argv[1]) == "trial")
+    {
+        auto outDir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 2 ? argv[2] : "trial-check");
+        outDir.createDirectory();
+        int bad = 0;
+        const auto& ps = lumen::getFactoryPresets();
+        std::map<juce::String, int> perCategory;
+        for (const auto& p : ps) ++perCategory[p.category];
+        std::printf ("trial presets: %d\n", (int) ps.size());
+        for (const auto& cat : lumen::getPresetCategories())
+        {
+            if (cat == "All") continue;
+            std::printf ("  %-6s %d\n", cat.toRawUTF8(), perCategory[cat]);
+            if (perCategory[cat] < 2 || perCategory[cat] > 3) { std::printf ("  FAIL  %s should have 2 or 3 presets\n", cat.toRawUTF8()); ++bad; }
+        }
+        LumenProcessor p;
+        p.setPlayConfigDetails (0, 2, 48000.0, 512);
+        p.prepareToPlay (48000.0, 512);
+        p.loadPreset (0);
+        p.darkSkin = true; p.glowMode = 0;
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 2.0f);
+        auto shot = outDir.getChildFile ("lumen-trial-ui.png");
+        shot.deleteFile();
+        juce::FileOutputStream os (shot);
+        juce::PNGImageFormat png;
+        if (! (os.openedOk() && png.writeImageToStream (image, os))) ++bad;
+        std::printf ("%s\n", bad == 0 ? "TRIAL CHECKS PASSED" : "TRIAL CHECKS FAILED");
+        return bad == 0 ? 0 : 1;
+    }
+   #endif
+
     const double sr = 48000.0;
     const int announced = 512;
     const int hostSizes[] = { 512, 1024, 4096, 37, 2048, 8192, 1, 333 };
@@ -171,6 +206,7 @@ int main (int argc, char** argv)
     // ---- 4. licence flow, stress tests (and, in licensed builds, the demo limit)
     extra::licenseTests();
     extra::stressTests();
+    extra::arpTests();
    #if LUMEN_LICENSING
     extra::licensedBuildTests (outDir);
    #endif

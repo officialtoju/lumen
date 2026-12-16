@@ -48,6 +48,7 @@ juce::Colour LumenLookAndFeel::glowFor (int section, int index) const
         case SecMotion:
         case SecPerform: return aqua;
         case SecFx:      return index % 2 == 0 ? pink : magenta;
+        case SecArp:     return juce::Colour (0xffA3E635);
         default:         return purple;
     }
 }
@@ -720,7 +721,16 @@ LumenView::LumenView (LumenProcessor& p)
     fxPanel.addKnob (new Knob (s, "reverbMix", "Reverb"));
     fxPanel.addKnob (new Knob (s, "reverbSize", "Size"));
 
-    for (auto* panel : { &oscPanel, &fmPanel, &filterPanel, &ampPanel, &fenvPanel, &lfoPanel, &motionPanel, &performPanel, &fxPanel })
+    arpAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (s, "arpOn", arpButton);
+    arpButton.setTooltip ("Arpeggiator: turns the keys you hold into a repeating pattern, in time with your DAW");
+    arpPanel.setTitleComponent (&arpButton);
+    arpPanel.addChoice (new ChoiceBox (s, "arpRate", "Rate"));
+    arpPanel.addChoice (new ChoiceBox (s, "arpPattern", "Pattern"));
+    arpPanel.addKnob (new Knob (s, "arpOct", "Octave"));
+    arpPanel.addKnob (new Knob (s, "arpGate", "Gate"));
+    arpPanel.addKnob (new Knob (s, "arpSwing", "Swing"));
+
+    for (auto* panel : { &oscPanel, &fmPanel, &filterPanel, &ampPanel, &fenvPanel, &lfoPanel, &motionPanel, &performPanel, &fxPanel, &arpPanel })
         addAndMakeVisible (panel);
 
     masterKnob = std::make_unique<Knob> (s, "master", "Master");
@@ -740,7 +750,14 @@ LumenView::LumenView (LumenProcessor& p)
     licensePanel->onClose = [this] { licensePanel->setVisible (false); };
     addChildComponent (*licensePanel);
    #endif
+   #if LUMEN_TRIAL
+    buyButton.onClick = [] { juce::URL (LUMEN_PURCHASE_URL).launchInDefaultBrowser(); };
+    buyButton.setTooltip ("Get the full version of Lumen");
+    buyButton.getProperties().set ("small", true);
+    addAndMakeVisible (buyButton);
+   #endif
     monoButton.getProperties().set ("sec", skin::SecOsc);
+    arpButton.getProperties().set ("sec", skin::SecArp);
     ladderButton.getProperties().set ("sec", skin::SecFilter);
     licenseButton.getProperties().set ("sec", skin::SecLfo);
     skinButton.getProperties().set ("sec", skin::SecFx);
@@ -908,6 +925,10 @@ void LumenView::paint (juce::Graphics& g)
                                  : juce::ColourGradient (tint.brighter (0.1f), 16.0f, 0.0f, tint, 120.0f, 0.0f, false));
         g.setFont (lumenFont (27.0f, juce::Font::bold));
         g.drawText ("LUMEN", 16, 0, 200, 54, juce::Justification::centredLeft);
+       #if LUMEN_TRIAL
+        g.setFont (lumenFont (9.5f, juce::Font::bold));
+        g.drawText ("FREE TRIAL", 18, 38, 120, 12, juce::Justification::centredLeft);
+       #endif
 
         // light behind the master knob and the piano
         const auto mc = masterKnob->getPosition().toFloat() + masterKnob->dialCentre();
@@ -939,6 +960,10 @@ void LumenView::paint (juce::Graphics& g)
         g.setColour (accent);
         g.setFont (lumenFont (27.0f, juce::Font::bold));
         g.drawText ("LUMEN", 16, 0, 200, 54, juce::Justification::centredLeft);
+       #if LUMEN_TRIAL
+        g.setFont (lumenFont (9.5f, juce::Font::bold));
+        g.drawText ("FREE TRIAL", 18, 38, 120, 12, juce::Justification::centredLeft);
+       #endif
     }
 
     auto side = browserArea.toFloat();
@@ -981,6 +1006,9 @@ void LumenView::resized()
         licenseButton.setBounds (header.removeFromRight (76).withSizeKeepingCentre (70, 26));
         licensePanel->setBounds (getLocalBounds());
     }
+   #if LUMEN_TRIAL
+    buyButton.setBounds (header.removeFromRight (100).withSizeKeepingCentre (94, 26));
+   #endif
 
     auto centre = header.withSizeKeepingCentre (juce::jmin (320, header.getWidth() - 260), 32);
     prevButton.setBounds (centre.removeFromLeft (32));
@@ -1033,7 +1061,10 @@ void LumenView::resized()
     performPanel.setBounds (row3);
     r.removeFromTop (gap);
 
-    fxPanel.setBounds (r);
+    auto row4 = r;
+    arpPanel.setBounds (row4.removeFromRight ((int) ((float) row4.getWidth() * 0.35f)));
+    row4.removeFromRight (gap);
+    fxPanel.setBounds (row4);
     repaint();
 }
 

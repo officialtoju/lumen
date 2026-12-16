@@ -24,7 +24,7 @@ inline const char* glowNames[numGlowModes] = { "Multi (Anime)", "Cyan", "Pink", 
 inline const char* glowShortNames[numGlowModes] = { "MULTI", "CYAN", "PINK", "AMBER", "EMERALD", "PURPLE",
                                                     "RED", "BLUE", "LIME", "GOLD", "ICE", "OFF" };
 // Section ids used to colour each part of the interface in "Multi" mode.
-enum Section { SecOsc = 0, SecFm, SecFilter, SecAmp, SecFenv, SecLfo, SecMotion, SecPerform, SecFx, SecOther };
+enum Section { SecOsc = 0, SecFm, SecFilter, SecAmp, SecFenv, SecLfo, SecMotion, SecPerform, SecFx, SecArp, SecOther };
 }
 
 class LumenLookAndFeel : public juce::LookAndFeel_V4
@@ -183,14 +183,15 @@ private:
           filterPanel { "FILTER", skin::SecFilter }, ampPanel { "AMP ENVELOPE", skin::SecAmp },
           fenvPanel { "FILTER ENVELOPE", skin::SecFenv }, lfoPanel { "LFO  /  VIBRATO", skin::SecLfo },
           motionPanel { "MOTION", skin::SecMotion }, performPanel { "PERFORMANCE", skin::SecPerform },
-          fxPanel { "EFFECTS", skin::SecFx };
+          fxPanel { "EFFECTS", skin::SecFx }, arpPanel { "ARPEGGIATOR", skin::SecArp };
 
-    juce::ToggleButton monoButton { "MONO" }, ladderButton { "LADDER" };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoAtt, ladderAtt;
+    juce::ToggleButton monoButton { "MONO" }, ladderButton { "LADDER" }, arpButton { "ON" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> monoAtt, ladderAtt, arpAtt;
     std::unique_ptr<Knob> masterKnob;
     juce::ComboBox sizeBox;
     juce::ToggleButton skinButton { "DARK" };
     juce::TextButton licenseButton { "LICENSE" };
+    juce::TextButton buyButton { "BUY LUMEN" };   // free trial only
     juce::TextButton glowButton { "GLOW: OFF" };
     std::unique_ptr<KeyLedOverlay> keyLeds;
     int glow = skin::GlowOff;

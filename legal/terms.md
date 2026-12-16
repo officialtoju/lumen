@@ -33,6 +33,8 @@ In versions that ask for a key, Lumen needs an internet connection to activate. 
 
 Music you make with Lumen, including the sounds from its factory presets, belongs to you. You can use it in commercial releases, videos, games and live shows, with no royalties and no need to credit us.
 
+The free trial is for trying Lumen out. Music you make with the sounds in it is yours as well. The trial itself, like the full version, may not be shared, sold or given away.
+
 You may not:
 - sell, share or give away Lumen itself, its presets, or its files as a standalone sound library or plugin;
 - copy, reverse engineer, or remove the licence check from Lumen, except where the law allows it;

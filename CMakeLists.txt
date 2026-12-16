@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 
-project(Lumen VERSION 1.8.0)
+project(Lumen VERSION 1.9.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +17,22 @@ set(LUMEN_PURCHASE_URL "https://buy.stripe.com/00weVecaK02fdpM41q6Ri03" CACHE ST
 if(LUMEN_LICENSING AND LUMEN_LICENSE_URL STREQUAL "")
     message(WARNING "LUMEN_LICENSING is ON but LUMEN_LICENSE_URL is empty: activation will always fail.")
 endif()
+# Free trial build: a small set of presets, its own plugin identity ("Lumen Trial"), no licence key.
+option(LUMEN_TRIAL "Build the free trial version of Lumen" OFF)
+if(LUMEN_TRIAL AND LUMEN_LICENSING)
+    message(FATAL_ERROR "The trial version doesn't use licence keys: turn LUMEN_LICENSING off.")
+endif()
+if(LUMEN_TRIAL)
+    set(LUMEN_PRODUCT "Lumen Trial")
+    set(LUMEN_PLUGIN_CODE LmT1)
+    set(LUMEN_TRIAL_VALUE 1)
+    set(LUMEN_BUNDLE_ARGS BUNDLE_ID "com.lumenaudio.lumen.trial")
+else()
+    set(LUMEN_PRODUCT "Lumen")
+    set(LUMEN_PLUGIN_CODE Lm01)
+    set(LUMEN_TRIAL_VALUE 0)
+    set(LUMEN_BUNDLE_ARGS "")
+endif()
 if(LUMEN_LICENSING)
     set(LUMEN_LICENSING_VALUE 1)
 else()
@@ -24,6 +40,7 @@ else()
 endif()
 set(LUMEN_LICENSE_DEFS
     LUMEN_LICENSING=${LUMEN_LICENSING_VALUE}
+    LUMEN_TRIAL=${LUMEN_TRIAL_VALUE}
     LUMEN_LICENSE_URL="${LUMEN_LICENSE_URL}"
     LUMEN_PURCHASE_URL="${LUMEN_PURCHASE_URL}"
     LUMEN_VERSION="${PROJECT_VERSION}")
@@ -55,9 +72,10 @@ set(LUMEN_SOURCES
 juce_add_plugin(Lumen
     COMPANY_NAME "Lumen Audio"
     PLUGIN_MANUFACTURER_CODE Lumn
-    PLUGIN_CODE Lm01
+    PLUGIN_CODE ${LUMEN_PLUGIN_CODE}
+    ${LUMEN_BUNDLE_ARGS}
     FORMATS ${LUMEN_FORMATS}
-    PRODUCT_NAME "Lumen"
+    PRODUCT_NAME "${LUMEN_PRODUCT}"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE

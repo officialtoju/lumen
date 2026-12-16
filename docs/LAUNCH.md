@@ -74,6 +74,20 @@ The job from 3a keeps running as a backup: it leaves new checkouts to the server
 buyer was emailed, and only emails the buyers it missed. Until licence keys are switched on (`LUMEN_LICENSE_URL`),
 the server sends the same download email as the backup, without a key.
 
+## 3c. The free trial
+
+People ask for the trial on the website (the **Free trial** section). The form sends their email to the licence server (`POST /v1/trial` on Cloudflare), which emails them the Mac and Windows download links within seconds and saves the address.
+
+- **What the trial is:** a separate build called **Lumen Trial** (its own plugin ID, so it installs next to the full version). It has 21 of the 78 sounds, two or three from every category, and needs no licence key. The list is in `Source/Presets.cpp` (`inTrial`). It has a "Buy Lumen" button in its header.
+- **Where the files live:** the release assets `Lumen-Trial-macOS.zip` and `Lumen-Trial-Windows.zip`. They are built with every release (`-DLUMEN_TRIAL=ON`). The links in the email always point at the newest release.
+- **The email list:** open Cloudflare, **Storage & databases > D1 > lumen-license > Tables > trial_requests**. Each row is one request: email, time, Mac or Windows, and whether they ticked "send me news" (`updates` = 1). Only email people with `updates` = 1 about anything other than their trial.
+- **Limits built in:** the same address can't get a second email within a minute, the form sends at most 300 emails an hour in total, and a hidden field catches simple bots.
+- **Not leak-proof:** the form asks for an email and sends the links to that inbox, but the trial files are public release assets, so anyone who has the link can share it. A real lock needs file storage behind the server (Cloudflare R2).
+
+## 3d. Mac: "Lumen can't be opened"
+
+macOS blocks apps that aren't from the App Store or an identified developer. The fix is one Terminal line, written out step by step on `site/mac-help.html`, in READ-ME-FIRST.txt in every zip, and in the download and trial emails. It removes only the "downloaded from the internet" mark from Lumen's files. The proper fix is to sign and notarize the Mac build with an Apple Developer account (99 USD a year), after which no warning appears.
+
 ## 3. The licence keys (2 computers per key)
 
 What a customer sees:

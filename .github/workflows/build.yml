@@ -150,6 +150,10 @@ jobs:
           sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev \
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
             libxrandr-dev libxrender-dev libfontconfig1-dev libgl1-mesa-dev xvfb zip ffmpeg fonts-dejavu-core
+      - name: Arpeggiator unit tests
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror Tools/ArpTest.cpp -o arptest
+          ./arptest
       - name: Build render tool
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUMEN_BUILD_RENDER=ON
@@ -218,6 +222,99 @@ jobs:
             shots/lumen-license-*.png
             licensed-check.log
 
+  # The free trial: a small set of presets, its own plugin identity ("Lumen Trial"), no licence key.
+  trial:
+    name: Trial ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-15-intel
+          - name: Windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and build
+        shell: bash
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUMEN_TRIAL=ON
+          cmake --build build --config Release --parallel 4
+      - name: Validate with pluginval
+        shell: bash
+        run: |
+          set -e
+          case "$RUNNER_OS" in
+            macOS)   URL=pluginval_macOS.zip;   BIN=./pluginval.app/Contents/MacOS/pluginval ;;
+            Windows) URL=pluginval_Windows.zip; BIN=./pluginval.exe ;;
+          esac
+          curl -sL -o pv.zip "https://github.com/Tracktion/pluginval/releases/latest/download/$URL"
+          mkdir -p pv
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell -NoProfile -Command "Expand-Archive -Force pv.zip pv"; else unzip -q pv.zip -d pv; fi
+          OUT=build/Lumen_artefacts; [ -d "$OUT/Release" ] && OUT="$OUT/Release"
+          cd pv
+          $BIN --strictness-level 10 --validate-in-process --timeout-ms 180000 "../$OUT/VST3/Lumen Trial.vst3"
+      - name: Validate AU with auval
+        if: runner.os == 'macOS'
+        run: |
+          set -e
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/Lumen_artefacts/Release/AU/Lumen Trial.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 5
+          auval -a | grep -i "lumen trial" || { echo "Lumen Trial AU is not registered"; exit 1; }
+          auval -v aumu LmT1 Lumn
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -e
+          OUT=build/Lumen_artefacts/Release
+          mkdir -p "pkg/Lumen Trial"
+          cp -R "$OUT/VST3/Lumen Trial.vst3" "$OUT/AU/Lumen Trial.component" "$OUT/Standalone/Lumen Trial.app" "pkg/Lumen Trial/"
+          for b in "pkg/Lumen Trial/"*; do codesign --force --deep --sign - "$b"; done
+          cp legal/txt/*.txt "pkg/Lumen Trial/"
+          ditto -c -k --keepParent "pkg/Lumen Trial" Lumen-Trial-macOS.zip
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $out = "build/Lumen_artefacts/Release"
+          New-Item -ItemType Directory -Force -Path "pkg/Lumen Trial" | Out-Null
+          Copy-Item -Recurse "$out/VST3/Lumen Trial.vst3" "pkg/Lumen Trial/"
+          Copy-Item "$out/Standalone/Lumen Trial.exe" "pkg/Lumen Trial/"
+          Copy-Item legal/txt/*.txt "pkg/Lumen Trial/"
+          Compress-Archive -Path "pkg/Lumen Trial" -DestinationPath Lumen-Trial-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Trial-${{ matrix.name }}
+          path: Lumen-Trial-${{ matrix.name }}.zip
+
+  # Checks the trial's preset list and takes a picture of its window.
+  trial-check:
+    name: Trial preset list + window
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev libfontconfig1-dev libgl1-mesa-dev xvfb fonts-dejavu-core
+      - name: Build and run
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUMEN_TRIAL=ON -DLUMEN_BUILD_RENDER=ON
+          cmake --build build --target LumenRender --parallel 4
+          BIN=$(find build -type f -name LumenRender -perm -u+x | head -1)
+          xvfb-run -a "$BIN" trial trial-check | tee trial-check.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Trial-UI-Check
+          path: |
+            trial-check/lumen-trial-ui.png
+            trial-check.log
+
   licensing-tests:
     name: Licence server + legal pages
     runs-on: ubuntu-latest
@@ -243,7 +340,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [build, audio-check, licensed-build, licensing-tests]
+    needs: [build, audio-check, licensed-build, licensing-tests, trial, trial-check]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -257,7 +354,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Linux builds are for testing only and are not published.
-          gh release create "${GITHUB_REF_NAME}" dist/Lumen-macOS.zip dist/Lumen-Windows.zip dist/Lumen-Preset-Demos.zip \
+          gh release create "${GITHUB_REF_NAME}" dist/Lumen-macOS.zip dist/Lumen-Windows.zip dist/Lumen-Trial-macOS.zip dist/Lumen-Trial-Windows.zip dist/Lumen-Preset-Demos.zip \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Lumen ${GITHUB_REF_NAME}" \
-            --notes "Download **Lumen-Windows.zip** or **Lumen-macOS.zip**, unzip, and read READ-ME-FIRST.txt. The zips include the license terms, privacy, refund and international use policies. The Mac zip also includes Lumen.component for Logic. **Lumen-Preset-Demos.zip** has a WAV of every preset."
+            --notes "Download **Lumen-Windows.zip** or **Lumen-macOS.zip**, unzip, and read READ-ME-FIRST.txt. The zips include the license terms, privacy, refund and international use policies. The Mac zip also includes Lumen.component for Logic. **Lumen-Preset-Demos.zip** has a WAV of every preset. **Lumen-Trial-*.zip** is the free trial, which people get by email from the website."

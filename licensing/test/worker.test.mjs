@@ -362,3 +362,90 @@ test("a key that was never delivered gets a fresh key once its temporary copy is
   assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM licenses").get().n, 1);
   t.restore();
 });
+
+// ---------------------------------------------------------------- free trial form
+
+test("trial: a valid email gets the download links at once, and is saved", async () => {
+  const t = setup({ KEYS_ENABLED: "0" });
+  const r = await t.call("POST", "/v1/trial", { email: "  New.Person@Example.com ", os: "windows", updates: true });
+  assert.equal(r.status, 200); assert.equal(r.body.ok, true);
+  assert.equal(t.sent.length, 1);
+  const mail = JSON.parse(t.sent[0].init.body);
+  assert.deepEqual(mail.to, ["new.person@example.com"]);
+  assert.equal(mail.subject, "Your Lumen free trial download");
+  assert.ok(mail.text.includes("releases/latest/download/Lumen-Trial-macOS.zip") && mail.text.includes("releases/latest/download/Lumen-Trial-Windows.zip"));
+  assert.ok(mail.text.indexOf("Lumen-Trial-Windows.zip") < mail.text.indexOf("Lumen-Trial-macOS.zip"), "the visitor's own system comes first");
+  assert.ok(mail.html.includes("Lumen-Trial-macOS.zip") && mail.html.includes("Lumen-Trial-Windows.zip"));
+  assert.ok(mail.text.includes("xattr -dr com.apple.quarantine"), "Mac help is in the email");
+  assert.ok(!/LUMEN(-[A-Z0-9]{5}){4}/.test(mail.text), "no licence key in the trial email");
+  const row = t.env.DB.raw.prepare("SELECT email, os, updates, emailed FROM trial_requests").get();
+  assert.deepEqual({ ...row }, { email: "new.person@example.com", os: "windows", updates: 1, emailed: 1 });
+  t.restore();
+});
+
+test("trial: Mac visitors see the Mac download first", async () => {
+  const t = setup();
+  await t.call("POST", "/v1/trial", { email: "mac@example.com", os: "mac" });
+  const text = JSON.parse(t.sent[0].init.body).text;
+  assert.ok(text.indexOf("Lumen-Trial-macOS.zip") < text.indexOf("Lumen-Trial-Windows.zip"));
+  t.restore();
+});
+
+test("trial: bad addresses are refused and nothing is sent", async () => {
+  const t = setup();
+  for (const email of ["", "nope", "a@b", "a b@example.com", "x@@example.com", "<script>@example.com", "a@example.com, b@example.com", "a".repeat(300) + "@example.com", 42, null]) {
+    const r = await t.call("POST", "/v1/trial", { email });
+    assert.equal(r.status, 400, String(email).slice(0, 30)); assert.equal(r.body.error, "bad_email");
+  }
+  assert.equal(t.sent.length, 0);
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM trial_requests").get().n, 0);
+  t.restore();
+});
+
+test("trial: the hidden field catches bots, who get a normal-looking answer and no email", async () => {
+  const t = setup();
+  const r = await t.call("POST", "/v1/trial", { email: "bot@example.com", website: "http://spam.example" });
+  assert.equal(r.status, 200); assert.equal(t.sent.length, 0);
+  assert.equal(t.env.DB.raw.prepare("SELECT COUNT(*) AS n FROM trial_requests").get().n, 0);
+  t.restore();
+});
+
+test("trial: double clicks don't send twice, but asking again later does", async () => {
+  const t = setup();
+  await t.call("POST", "/v1/trial", { email: "same@example.com" });
+  const again = await t.call("POST", "/v1/trial", { email: "SAME@example.com" });
+  assert.equal(again.status, 200); assert.equal(again.body.repeat, true);
+  assert.equal(t.sent.length, 1);
+  await t.call("POST", "/v1/trial", { email: "same@example.com" }, {}, NOW + 120);
+  assert.equal(t.sent.length, 2);
+  t.restore();
+});
+
+test("trial: if the email can't be sent, the visitor is told and can try again at once", async () => {
+  const t = setup();
+  t.mail.status = 500;
+  const r = await t.call("POST", "/v1/trial", { email: "retry@example.com" });
+  assert.equal(r.status, 502); assert.equal(r.body.error, "email_failed");
+  t.mail.status = 200;
+  assert.equal((await t.call("POST", "/v1/trial", { email: "retry@example.com" })).body.repeat, undefined);
+  assert.equal(t.sent.length, 2);
+  t.restore();
+});
+
+test("trial: a flood of requests is capped", async () => {
+  const t = setup();
+  const insert = t.env.DB.raw.prepare("INSERT INTO trial_requests (email, created_at, os, updates, emailed) VALUES (?1, ?2, 'other', 0, 1)");
+  for (let i = 0; i < 300; i++) insert.run(`x${i}@example.com`, NOW - 100);
+  const r = await t.call("POST", "/v1/trial", { email: "late@example.com" });
+  assert.equal(r.status, 429); assert.equal(t.sent.length, 0);
+  t.restore();
+});
+
+test("trial: needs the email service to be set up, and the website may call it", async () => {
+  const t = setup({ RESEND_API_KEY: "" });
+  assert.equal((await t.call("POST", "/v1/trial", { email: "a@example.com" })).status, 503);
+  const pre = await t.call("OPTIONS", "/v1/trial", undefined, { Origin: "https://lumenaudiovst.com" });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get("Access-Control-Allow-Origin"), "https://lumenaudiovst.com");
+  t.restore();
+});
