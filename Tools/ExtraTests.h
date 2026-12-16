@@ -451,9 +451,6 @@ inline void stressTests()
 }
 
 //==============================================================================
-#if LUMEN_LICENSING
-// Makes every LumenProcessor created from now on start out licensed (a saved key that the fake server accepts),
-// so the audio tests in a licensed build are not cut short by the demo limit.
 // The arpeggiator inside the plugin (its pattern logic is tested on its own by Tools/ArpTest.cpp).
 inline void arpTests()
 {
@@ -494,6 +491,9 @@ inline void arpTests()
     check ("every rate plays", worst > 0.001f, juce::String (worst, 5));
 }
 
+#if LUMEN_LICENSING
+// Makes every LumenProcessor created from now on start out licensed (a saved key that the fake server accepts),
+// so the audio tests in a licensed build are not cut short by the demo limit.
 inline FakeServer& licensedFixture()
 {
     static FakeServer srv;
