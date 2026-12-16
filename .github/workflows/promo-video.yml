@@ -1,0 +1,92 @@
+name: Promo video
+
+# Renders a vertical (1080x1920) Instagram Reel of the Lumen interface, cut to a beat.
+# Run it from the Actions tab (or the API) and download the "Lumen-Promo-Video" artifact.
+
+on:
+  push:
+    branches: [promo-v2]
+  workflow_dispatch:
+    inputs:
+      beat:
+        description: "Path of the beat in the repo"
+        default: "(yeat) lumen 147 shunk.mp3"
+      bpm:
+        description: "Tempo of the beat"
+        default: "147"
+      start:
+        description: "Where in the beat the video starts, in seconds (auto = 2 bars before the biggest drop)"
+        default: "auto"
+
+jobs:
+  render:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype6-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev libfontconfig1-dev libgl1-mesa-dev xvfb ffmpeg fonts-dejavu-core fonts-inter
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUMEN_BUILD_RENDER=ON
+          cmake --build build --target LumenPromo --parallel 4
+      - name: Render
+        env:
+          BEAT: ${{ inputs.beat || '(yeat) lumen 147 shunk.mp3' }}
+          BPM: ${{ inputs.bpm || '147' }}
+          START: ${{ inputs.start || 'auto' }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          ffmpeg -loglevel error -y -i "$BEAT" -ac 2 -ar 48000 -c:a pcm_s16le out/beat.wav
+          BIN=$(find build -type f -name LumenPromo -perm -u+x | head -1)
+          mkfifo out/frames.raw
+          # the renderer picks the start time first, so wait for info.txt before starting the encoder
+          xvfb-run -a "$BIN" out/beat.wav out/frames.raw out/info.txt "$BPM" "$START" 2> out/render.log &
+          RENDER=$!
+          for i in $(seq 1 600); do [ -s out/info.txt ] && break; sleep 0.2; done
+          cat out/info.txt
+          . out/info.txt
+          FADE=$(awk -v d="$duration" 'BEGIN { printf "%.3f", d - 1.2 }')
+          ffmpeg -loglevel warning -y \
+            -f rawvideo -pix_fmt bgra -s 1080x1920 -r 30 -i out/frames.raw \
+            -ss "$start" -t "$duration" -i out/beat.wav \
+            -map 0:v -map 1:a -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -movflags +faststart \
+            -af "afade=t=in:d=0.05,afade=t=out:st=$FADE:d=1.2" -c:a aac -b:a 256k -shortest \
+            out/Lumen-Promo.mp4
+          code=0; wait $RENDER || code=$?
+          echo "renderer exit code: $code"
+          grep -v "^frame" out/render.log || true
+          test -s out/Lumen-Promo.mp4
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height -of compact out/Lumen-Promo.mp4
+          mkdir -p out/stills
+          for s in 0.8 2.2 3.4 4.2 5.0 5.6 6.3 7.6 8.8 9.8 11.0 12.0 13.0 14.4; do
+            ffmpeg -loglevel error -y -ss $s -i out/Lumen-Promo.mp4 -frames:v 1 -vf scale=540:-1 out/stills/still-$s.jpg
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Promo-Video
+          path: out/Lumen-Promo.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Promo-Stills
+          path: |
+            out/stills
+            out/render.log
+      # a pre-release gives a direct download link (it doesn't change the "latest" plugin release buyers get)
+      - name: Publish the video as a download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="promo-video-${{ github.run_number }}"
+          gh release create "$tag" --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+            --title "Lumen promo video ($tag)" \
+            --notes "15-second vertical promo (1080x1920) of the Lumen interface, cut to the beat. Not a plugin release." \
+            out/Lumen-Promo.mp4
+          echo "https://github.com/${{ github.repository }}/releases/download/$tag/Lumen-Promo.mp4"
