@@ -40,6 +40,18 @@ CREATE TABLE IF NOT EXISTS events (
   at INTEGER NOT NULL
 );
 
+-- People who asked for the free trial on the website. We email each one the download links.
+CREATE TABLE IF NOT EXISTS trial_requests (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  email      TEXT NOT NULL,                         -- lower-cased
+  created_at INTEGER NOT NULL,
+  os         TEXT,                                  -- mac | windows | other (a guess from the browser)
+  updates    INTEGER NOT NULL DEFAULT 0,            -- 1 = ticked "send me news about Lumen"
+  emailed    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS trial_email ON trial_requests (email, created_at);
+CREATE INDEX IF NOT EXISTS trial_time ON trial_requests (created_at);
+
 -- Checkouts whose buyer has been emailed (so the backup checker on GitHub doesn't email them again).
 CREATE TABLE IF NOT EXISTS emailed (
   session_id TEXT PRIMARY KEY,

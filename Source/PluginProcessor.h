@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
 #include "SynthEngine.h"
+#include "Arpeggiator.h"
 #include "Presets.h"
 #include "License.h"
 
@@ -12,6 +13,15 @@
 #endif
 #ifndef LUMEN_LICENSE_URL
  #define LUMEN_LICENSE_URL ""
+#endif
+// LUMEN_TRIAL = 1: the free trial build (a small set of presets, its own plugin identity, a "get the full version" button).
+#ifndef LUMEN_TRIAL
+ #define LUMEN_TRIAL 0
+#endif
+#if LUMEN_TRIAL
+ #define LUMEN_NAME "Lumen Trial"
+#else
+ #define LUMEN_NAME "Lumen"
 #endif
 #ifndef LUMEN_VERSION
  #define LUMEN_VERSION "1.0"
@@ -36,7 +46,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "Lumen"; }
+    const juce::String getName() const override { return LUMEN_NAME; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -53,7 +63,7 @@ public:
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return "Lumen"; }
+    const juce::String getProgramName (int) override { return LUMEN_NAME; }
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -87,9 +97,11 @@ private:
     void processFx (float* l, float* r, int n, const FxParams& fx);
     void clearTails();
     void applyDemoLimit (juce::AudioBuffer<float>&);
+    void runArp (juce::MidiBuffer&, const lumen::Arpeggiator::Settings&, double bpm, double ppq, bool hostPlaying, int numSamples);
     static lumen::LicenseManager::Options makeLicenseOptions();
 
     lumen::SynthEngine engine;
+    lumen::Arpeggiator arp;
     juce::dsp::Chorus<float> chorus;
     juce::dsp::Reverb reverb;
     juce::AudioBuffer<float> work, delayBuffer;

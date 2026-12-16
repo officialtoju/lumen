@@ -6,6 +6,8 @@ using APVTS = juce::AudioProcessorValueTreeState;
 namespace
 {
 const juce::StringArray waveNames { "Sine", "Triangle", "Saw", "Square" };
+const juce::StringArray arpRateNames { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
+const juce::StringArray arpPatternNames { "Up", "Down", "Up/Down", "Random", "As Played", "Converge" };
 const juce::StringArray ratioNames { "0.5", "1", "2", "3", "3.5", "4", "5", "7", "9", "14" };
 constexpr float ratioValues[] { 0.5f, 1.0f, 2.0f, 3.0f, 3.5f, 4.0f, 5.0f, 7.0f, 9.0f, 14.0f };
 
@@ -166,6 +168,14 @@ APVTS::ParameterLayout LumenProcessor::createLayout()
     l.add (fp ("reverbMix", "Reverb Mix", 0.0f, 1.0f, 0.18f));
     l.add (fp ("reverbSize", "Reverb Size", 0.0f, 1.0f, 0.6f));
     l.add (fp ("master", "Master", -24.0f, 6.0f, -3.0f, -1.0f, "dB"));
+
+    // arpeggiator: turns held keys into a repeating pattern (see Arpeggiator.h)
+    l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "arpOn", 1 }, "Arp On", false));
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "arpRate", 1 }, "Arp Rate", arpRateNames, 3));
+    l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "arpPattern", 1 }, "Arp Pattern", arpPatternNames, 0));
+    l.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { "arpOct", 1 }, "Arp Octaves", 1, 3, 2));
+    l.add (fp ("arpGate", "Arp Gate", 0.05f, 1.0f, 0.6f));
+    l.add (fp ("arpSwing", "Arp Swing", 0.0f, 1.0f, 0.0f));
     return l;
 }
 
@@ -200,6 +210,7 @@ void LumenProcessor::prepareToPlay (double sampleRate, int)
     tremPhase = 0.0f;
     clearTails();
     keyboardState.reset();
+    arp.reset();
 }
 
 void LumenProcessor::reset()
@@ -272,6 +283,27 @@ void LumenProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     buffer.clear();
     if (n <= 0 || numCh <= 0) return;
 
+    {
+        // arpeggiator: held keys become a repeating pattern, locked to the host's beat when the host is playing
+        lumen::Arpeggiator::Settings as;
+        as.on = pv ("arpOn") > 0.5f;
+        as.rate = (int) std::round (pv ("arpRate"));
+        as.pattern = (int) std::round (pv ("arpPattern"));
+        as.octaves = (int) std::round (pv ("arpOct"));
+        as.gate = pv ("arpGate");
+        as.swing = pv ("arpSwing");
+        double bpm = 0.0, ppq = -1.0;
+        bool playing = false;
+        if (auto* ph = getPlayHead())
+            if (auto pos = ph->getPosition())
+            {
+                if (auto b = pos->getBpm()) bpm = *b;
+                if (auto q = pos->getPpqPosition()) ppq = *q;
+                playing = pos->getIsPlaying();
+            }
+        runArp (midi, as, bpm, ppq, playing, n);
+    }
+
     engine.setMono (pv ("mono") > 0.5f);
     const auto p = readParams();
     const auto fx = readFx();
@@ -327,6 +359,43 @@ void LumenProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     // events stamped past the end of the block (misbehaving host): still apply them, e.g. note-offs
     for (; it != end; ++it)
         engine.handleMidi ((*it).getMessage(), p);
+}
+
+// Runs the arpeggiator over this block's MIDI. When it is off, notes pass straight through (it only keeps track of
+// which keys are held, so switching it on mid-note works).
+void LumenProcessor::runArp (juce::MidiBuffer& midi, const lumen::Arpeggiator::Settings& s, double bpm, double ppq,
+                             bool hostPlaying, int n)
+{
+    if (! s.on && ! arp.isRunning() && arp.numHeld() == 0 && midi.isEmpty()) return;   // nothing to do
+    arp.begin (s, sr, bpm, ppq, hostPlaying, n);
+    juce::MidiBuffer out;
+    for (const auto meta : midi)
+    {
+        const auto m = meta.getMessage();
+        arp.advanceTo (juce::jlimit (0, n, meta.samplePosition));
+        if (m.isNoteOn())
+        {
+            arp.noteOn (m.getNoteNumber(), m.getVelocity());
+            if (! s.on) out.addEvent (m, meta.samplePosition);
+        }
+        else if (m.isNoteOff())
+        {
+            arp.noteOff (m.getNoteNumber());
+            if (! s.on) out.addEvent (m, meta.samplePosition);
+        }
+        else
+        {
+            if (m.isAllNotesOff() || m.isAllSoundOff()) arp.allNotesOff();
+            out.addEvent (m, meta.samplePosition);
+        }
+    }
+    arp.advanceTo (n);
+    arp.end();
+    for (const auto& e : arp.events())
+        out.addEvent (e.noteOn ? juce::MidiMessage::noteOn (1, e.note, (juce::uint8) e.velocity)
+                               : juce::MidiMessage::noteOff (1, e.note), e.sample);
+    arp.clearEvents();
+    midi.swapWith (out);
 }
 
 // Without a valid licence key Lumen makes no sound. Activating a key fades the sound in (no restart needed).

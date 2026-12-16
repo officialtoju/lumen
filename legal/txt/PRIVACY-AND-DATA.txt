@@ -14,6 +14,11 @@ When you buy
 - The payment status and amount.
 - We do not see or store your card number. Payments are handled by Stripe.
 
+When you ask for the free trial
+
+- Your email address, the time you asked, and whether you use a Mac or Windows (a guess from your browser, used to show the right download first).
+- If you tick the box, that you want news about Lumen. If you don't tick it, we only use your address to send the trial link.
+
 When you activate the plugin (in versions of Lumen that ask for a licence key)
 
 - Your licence key. On our server we keep only a scrambled (hashed) version of it, not the key itself.
@@ -38,6 +43,7 @@ Lumen does not collect your music, projects, audio, MIDI, file names or anything
 ----------------
 
 - To process your order, send your receipt and licence key, and calculate and report taxes.
+- To email you the free trial download links. If you ticked the box, we may also email you news about Lumen, and every such email has a way to unsubscribe.
 - To activate Lumen and enforce the limit of 2 computers per licence.
 - To switch off a licence after a refund or a chargeback.
 - To answer support requests and prevent fraud.
@@ -51,7 +57,7 @@ We share data only with companies that help us run the business, and only what t
 
 - Stripe processes payments and sends receipts.
 - Cloudflare hosts our licence server and its database.
-- Our email provider sends your licence key and support emails.
+- Our email provider sends your licence key, trial download links and support emails.
 - GitHub hosts this website and the Lumen downloads.
 - Google Fonts provides the website's font.
 - Instagram (Meta) shows the embedded video, but only if you press play.
@@ -62,7 +68,7 @@ We share data only with companies that help us run the business, and only what t
 ----------------------------
 
 - Payment and billing records: Stripe, in its data centres in the United States and the European Union.
-- Licence and activation records: a database at Cloudflare. Cloudflare runs a global network, so records may be handled in several countries.
+- Licence, activation and free trial records: a database at Cloudflare. Cloudflare runs a global network, so records may be handled in several countries.
 - Support emails: our email provider's servers.
 - On your computer: Lumen saves your licence key and the time of the last licence check in a small file in your user folder:
    - Mac: ~/Library/Application Support/Lumen Audio/
@@ -79,6 +85,7 @@ All traffic between Lumen, our website and our servers is encrypted with HTTPS. 
 - Order and billing records: As long as tax and accounting law requires, usually up to 7 years
 - Licence and activation records: While your licence is active, then 12 months
 - Support emails: Up to 24 months after the last message
+- Free trial requests (your email address): Up to 24 months, or until you ask us to delete them
 - A temporary copy of your new key, used only to show it on the thank-you page: 24 hours
 
 6. International transfers

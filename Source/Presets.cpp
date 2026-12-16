@@ -1,5 +1,9 @@
 #include "Presets.h"
 
+#ifndef LUMEN_TRIAL
+ #define LUMEN_TRIAL 0
+#endif
+
 // Values use real units: waves 0 sine, 1 triangle, 2 saw, 3 square; times in seconds;
 // detune in cents; oscBOct in octaves; cutoff in Hz; fenv -1..1; everything else 0..1.
 // fmRatio is an index into: 0.5, 1, 2, 3, 3.5, 4, 5, 7, 9, 14
@@ -8,11 +12,14 @@ namespace lumen
 {
 const juce::StringArray& getPresetCategories()
 {
-    static const juce::StringArray cats { "All", "Rage", "Basic", "Keys", "Bells", "Pads", "Leads", "Bass", "Plucks" };
+    static const juce::StringArray cats { "All", "Rage", "Basic", "Keys", "Bells", "Pads", "Leads", "Bass", "Plucks", "Arps" };
     return cats;
 }
 
-const std::vector<Preset>& getFactoryPresets()
+namespace
+{
+// Every preset in the full version. The free trial only offers the ones listed in trialNames() (a taste of each category).
+const std::vector<Preset>& allPresets()
 {
     static const std::vector<Preset> presets =
     {
@@ -502,7 +509,151 @@ const std::vector<Preset>& getFactoryPresets()
             {"aA",0.001f},{"aD",0.7f},{"aS",0.05f},{"aR",0.14f},{"fD",0.25f},{"fS",0},
             {"width",0.4f},{"drive",0.4f},{"chorus",0.4f},{"delayMix",0.14f},{"delayTime",375},{"delayFb",0.35f},
             {"reverbMix",0.21f},{"reverbSize",0.6f} } },
+
+        // ---------------- ARPS ----------------
+        // Each one switches the arpeggiator on: hold a chord and it plays the notes one after another, locked to the
+        // host's tempo. arpRate: 0 1/4, 1 1/8, 2 1/8T, 3 1/16, 4 1/16T, 5 1/32.
+        // arpPattern: 0 Up, 1 Down, 2 Up/Down, 3 Random, 4 As Played, 5 Converge.
+        // Hyperpop and rage: bright stacked saws, fast 16ths, a little drive.
+        { "Hyper Arp", "Arps", {
+            {"oscAWave",2},{"oscALevel",0.9f},{"unison",5},{"uniDetune",0.45f},
+            {"oscBWave",3},{"oscBOct",1},{"oscBDetune",10},{"oscBMix",0.25f},{"ladder",1},
+            {"cutoff",7000},{"res",0.15f},{"fenv",0.4f},{"keyTrack",0.7f},
+            {"aA",0.002f},{"aD",0.2f},{"aS",0},{"aR",0.09f},{"fA",0.002f},{"fD",0.14f},{"fS",0.1f},
+            {"width",0.8f},{"drive",0.4f},{"chorus",0.25f},
+            {"delayMix",0.18f},{"delayTime",300},{"delayFb",0.35f},{"reverbMix",0.12f},{"reverbSize",0.5f},
+            {"arpOn",1},{"arpRate",3},{"arpPattern",0},{"arpOct",2},{"arpGate",0.45f},{"arpSwing",0} } },
+
+        { "Rage Run", "Arps", {
+            {"oscAWave",2},{"oscALevel",1},{"unison",3},{"uniDetune",0.35f},
+            {"oscBWave",2},{"oscBOct",1},{"oscBDetune",8},{"oscBMix",0.3f},{"ladder",1},
+            {"cutoff",5500},{"res",0.2f},{"fenv",0.5f},{"keyTrack",0.6f},
+            {"aA",0.002f},{"aD",0.22f},{"aS",0},{"aR",0.07f},{"fA",0.002f},{"fD",0.16f},{"fS",0},
+            {"width",0.6f},{"drive",0.55f},{"chorus",0.15f},
+            {"delayMix",0.1f},{"delayTime",214},{"delayFb",0.3f},{"reverbMix",0.06f},
+            {"arpOn",1},{"arpRate",3},{"arpPattern",2},{"arpOct",2},{"arpGate",0.4f},{"arpSwing",0} } },
+
+        { "Neon Chase", "Arps", {
+            {"oscAWave",2},{"oscALevel",0.45f},{"oscBMix",0},{"unison",3},{"uniDetune",0.3f},
+            {"fmLevel",0.7f},{"fmRatio",5},{"fmIndex",0.45f},{"fmDecay",0.5f},{"fmTine",0.5f},
+            {"cutoff",9500},{"res",0.1f},{"fenv",0.3f},
+            {"aA",0.001f},{"aD",0.35f},{"aS",0},{"aR",0.15f},
+            {"width",0.8f},{"drive",0.25f},{"chorus",0.3f},
+            {"delayMix",0.28f},{"delayTime",321},{"delayFb",0.4f},{"reverbMix",0.2f},{"reverbSize",0.65f},
+            {"arpOn",1},{"arpRate",3},{"arpPattern",5},{"arpOct",3},{"arpGate",0.5f},{"arpSwing",0} } },
+
+        // Plugg: soft bells and plucks, dreamy tails, relaxed 8ths and triplets.
+        { "Plugg Bells", "Arps", {
+            {"oscAWave",0},{"oscALevel",0.45f},{"oscBMix",0},
+            {"fmLevel",0.8f},{"fmRatio",6},{"fmIndex",0.4f},{"fmDecay",0.9f},{"fmTine",0.5f},
+            {"cutoff",8000},{"res",0},{"fenv",0},{"keyTrack",0.3f},
+            {"aA",0.001f},{"aD",0.9f},{"aS",0},{"aR",0.35f},
+            {"width",0.8f},{"chorus",0.35f},
+            {"delayMix",0.28f},{"delayTime",428},{"delayFb",0.45f},{"delayHiCut",6000},{"reverbMix",0.35f},{"reverbSize",0.75f},
+            {"arpOn",1},{"arpRate",1},{"arpPattern",0},{"arpOct",2},{"arpGate",0.55f},{"arpSwing",0.12f} } },
+
+        { "Dream Plugg", "Arps", {
+            {"oscAWave",1},{"oscALevel",0.9f},{"oscBWave",0},{"oscBOct",1},{"oscBMix",0.35f},{"oscBDetune",4},
+            {"cutoff",3200},{"res",0.1f},{"fenv",0.5f},{"keyTrack",0.4f},
+            {"aA",0.002f},{"aD",0.7f},{"aS",0},{"aR",0.3f},{"fA",0.002f},{"fD",0.35f},{"fS",0},
+            {"width",0.9f},{"chorus",0.5f},
+            {"delayMix",0.3f},{"delayTime",375},{"delayFb",0.5f},{"delayHiCut",5000},{"reverbMix",0.4f},{"reverbSize",0.8f},
+            {"arpOn",1},{"arpRate",4},{"arpPattern",4},{"arpOct",2},{"arpGate",0.6f},{"arpSwing",0} } },
+
+        { "Sparkle Pluck", "Arps", {
+            {"oscAWave",2},{"oscALevel",0.7f},{"oscBWave",3},{"oscBOct",1},{"oscBDetune",5},{"oscBMix",0.3f},
+            {"fmLevel",0.3f},{"fmRatio",8},{"fmIndex",0.3f},{"fmDecay",0.4f},{"fmTine",0.6f},
+            {"cutoff",2600},{"res",0.2f},{"fenv",0.7f},{"keyTrack",0.6f},
+            {"aA",0.001f},{"aD",0.3f},{"aS",0},{"aR",0.14f},{"fA",0.001f},{"fD",0.22f},{"fS",0},
+            {"width",0.7f},{"chorus",0.3f},
+            {"delayMix",0.35f},{"delayTime",321},{"delayFb",0.45f},{"delayHiCut",7000},{"reverbMix",0.3f},{"reverbSize",0.7f},
+            {"arpOn",1},{"arpRate",3},{"arpPattern",3},{"arpOct",3},{"arpGate",0.35f},{"arpSwing",0} } },
+
+        { "Cloud Arp", "Arps", {
+            {"oscAWave",0},{"oscALevel",0.8f},{"oscBWave",1},{"oscBMix",0.5f},{"oscBDetune",6},
+            {"cutoff",4200},{"res",0.05f},{"fenv",0.2f},{"keyTrack",0.3f},
+            {"aA",0.02f},{"aD",0.9f},{"aS",0.5f},{"aR",0.5f},
+            {"width",0.9f},{"chorus",0.5f},
+            {"delayMix",0.25f},{"delayTime",428},{"delayFb",0.4f},{"reverbMix",0.5f},{"reverbSize",0.85f},
+            {"arpOn",1},{"arpRate",2},{"arpPattern",2},{"arpOct",2},{"arpGate",0.9f},{"arpSwing",0} } },
+
+        // House: plucky saws and stabs with a shuffle.
+        { "House Pluck", "Arps", {
+            {"oscAWave",2},{"oscALevel",0.8f},{"oscBWave",2},{"oscBDetune",10},{"oscBMix",0.55f},
+            {"cutoff",1800},{"res",0.3f},{"fenv",0.75f},{"keyTrack",0.5f},
+            {"aA",0.001f},{"aD",0.26f},{"aS",0},{"aR",0.1f},{"fA",0.001f},{"fD",0.22f},{"fS",0},
+            {"width",0.5f},{"drive",0.2f},{"chorus",0.2f},
+            {"delayMix",0.12f},{"delayTime",375},{"delayFb",0.3f},{"reverbMix",0.1f},
+            {"arpOn",1},{"arpRate",3},{"arpPattern",0},{"arpOct",2},{"arpGate",0.5f},{"arpSwing",0.3f} } },
+
+        { "Club Stab Arp", "Arps", {
+            {"oscAWave",3},{"oscALevel",0.7f},{"oscBWave",2},{"oscBDetune",7},{"oscBMix",0.6f},{"unison",3},{"uniDetune",0.25f},{"ladder",1},
+            {"cutoff",2600},{"res",0.25f},{"fenv",0.6f},{"keyTrack",0.5f},
+            {"aA",0.001f},{"aD",0.2f},{"aS",0},{"aR",0.08f},{"fA",0.001f},{"fD",0.17f},{"fS",0.05f},
+            {"width",0.7f},{"drive",0.25f},{"chorus",0.25f},
+            {"delayMix",0.15f},{"delayTime",375},{"delayFb",0.3f},{"reverbMix",0.12f},
+            {"arpOn",1},{"arpRate",1},{"arpPattern",0},{"arpOct",1},{"arpGate",0.35f},{"arpSwing",0.1f} } },
+
+        { "Deep Arp", "Arps", {
+            {"oscAWave",1},{"oscALevel",0.9f},{"oscBWave",0},{"oscBMix",0.5f},{"oscBDetune",5},{"sub",0.2f},
+            {"cutoff",1600},{"res",0.15f},{"fenv",0.4f},{"keyTrack",0.4f},
+            {"aA",0.003f},{"aD",0.4f},{"aS",0.1f},{"aR",0.2f},{"fA",0.003f},{"fD",0.3f},{"fS",0.1f},
+            {"width",0.6f},{"chorus",0.5f},
+            {"delayMix",0.2f},{"delayTime",375},{"delayFb",0.35f},{"reverbMix",0.3f},{"reverbSize",0.7f},
+            {"arpOn",1},{"arpRate",3},{"arpPattern",2},{"arpOct",2},{"arpGate",0.7f},{"arpSwing",0.2f} } },
+
+        // Hyperpop: glitchy, bright, very fast.
+        { "Pop Glitch", "Arps", {
+            {"oscAWave",3},{"oscALevel",0.8f},{"oscBWave",2},{"oscBOct",1},{"oscBDetune",7},{"oscBMix",0.4f},{"unison",3},{"uniDetune",0.3f},
+            {"cutoff",9000},{"res",0.3f},{"fenv",0.35f},{"keyTrack",0.8f},
+            {"aA",0.001f},{"aD",0.12f},{"aS",0},{"aR",0.05f},{"fA",0.001f},{"fD",0.1f},{"fS",0.2f},
+            {"width",0.9f},{"drive",0.3f},{"chorus",0.2f},
+            {"delayMix",0.2f},{"delayTime",214},{"delayFb",0.4f},{"reverbMix",0.1f},
+            {"arpOn",1},{"arpRate",5},{"arpPattern",3},{"arpOct",3},{"arpGate",0.3f},{"arpSwing",0} } },
+
+        { "Candy Arp", "Arps", {
+            {"oscAWave",0},{"oscALevel",0.6f},{"oscBMix",0},
+            {"fmLevel",0.7f},{"fmRatio",5},{"fmIndex",0.35f},{"fmDecay",0.6f},{"fmTine",0.4f},
+            {"cutoff",11000},{"res",0},{"fenv",0},{"keyTrack",0.4f},
+            {"aA",0.001f},{"aD",0.55f},{"aS",0},{"aR",0.25f},
+            {"width",0.8f},{"drive",0.1f},{"chorus",0.4f},
+            {"delayMix",0.2f},{"delayTime",300},{"delayFb",0.35f},{"reverbMix",0.25f},{"reverbSize",0.65f},
+            {"arpOn",1},{"arpRate",3},{"arpPattern",0},{"arpOct",3},{"arpGate",0.5f},{"arpSwing",0} } },
     };
     return presets;
+}
+
+#if LUMEN_TRIAL
+// The free trial: two or three sounds from every category. Enough to hear what Lumen is about.
+bool inTrial (const juce::String& name)
+{
+    static const char* const names[] = {
+        "Rage Lead", "Rage Bell",                          // Rage
+        "Fat Saw Lead", "Warm Pad",                        // Basic
+        "Crystal EP", "Tine EP", "Lumen Wurli",            // Keys
+        "Crystal Bell", "Music Box",                       // Bells
+        "Midnight Haze", "Crystal Pad", "Warm Air",        // Pads
+        "Honey Lead", "Silk Lead",                         // Leads
+        "808 Sub Glide", "Sine Bass",                      // Bass
+        "Glass Pluck", "Triangle Pluck",                   // Plucks
+        "Plugg Bells", "House Pluck", "Hyper Arp" };       // Arps
+    for (const char* n : names) if (name == n) return true;
+    return false;
+}
+#endif
+}
+
+const std::vector<Preset>& getFactoryPresets()
+{
+   #if LUMEN_TRIAL
+    static const std::vector<Preset> trial = [] {
+        std::vector<Preset> v;
+        for (const auto& p : allPresets()) if (inTrial (p.name)) v.push_back (p);
+        return v;
+    }();
+    return trial;
+   #else
+    return allPresets();
+   #endif
 }
 }

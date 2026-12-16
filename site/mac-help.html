@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Lumen on a Mac — Lumen</title>
+  <meta name="description" content="macOS blocks apps that aren't from the App Store. How to open Lumen on your Mac in 30 seconds, step by step.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="shortcut icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="logo" href="./">LUMEN</a>
+    </div>
+  </header>
+  <main>
+    <section class="section help">
+      <div class="wrap narrow">
+        <p class="eyebrow">Mac help</p>
+        <h1 style="font-size: clamp(32px, 5vw, 52px); margin: 0 0 12px;">Open Lumen on your Mac.</h1>
+        <p class="section-lead" style="margin-inline: 0;">By default, a Mac only opens apps from the App Store and identified developers. Lumen isn't on that list yet, so macOS blocks it, or your DAW doesn't show it. You can fix this in 30 seconds. This also works for Lumen Trial.</p>
+
+        <h2>1. Put Lumen where your DAW looks</h2>
+        <ol class="steps">
+          <li><span>1</span><div><strong>Unzip</strong> the download (double-click the zip file).</div></li>
+          <li><span>2</span><div><strong>Open the plugin folder.</strong> In Finder, press <strong>Shift + Command + G</strong>, paste this and press Enter:<br>
+            <code>~/Library/Audio/Plug-Ins/VST3</code><br>
+            <small>If the folder doesn't exist, create it first.</small></div></li>
+          <li><span>3</span><div><strong>Drag <code>Lumen.vst3</code></strong> (or <code>Lumen Trial.vst3</code>) into that folder. FL Studio, Ableton Live and most DAWs use it.</div></li>
+          <li><span>4</span><div><strong>Using Logic Pro?</strong> Do the same with <code>~/Library/Audio/Plug-Ins/Components</code> and <code>Lumen.component</code>. To use Lumen without a DAW, drag <code>Lumen.app</code> into Applications.</div></li>
+        </ol>
+
+        <h2>2. Unblock it with one line</h2>
+        <ol class="steps">
+          <li><span>1</span><div><strong>Open Terminal.</strong> Press <strong>Command + Space</strong>, type <strong>Terminal</strong> and press Enter.</div></li>
+          <li><span>2</span><div><strong>Copy this line</strong>, paste it into Terminal (<strong>Command + V</strong>) and press Enter:</div></li>
+        </ol>
+        <div class="cmd" id="cmd1"><span>find ~/Library/Audio/Plug-Ins /Applications -maxdepth 2 -iname "Lumen*" -exec xattr -dr com.apple.quarantine {} \;</span><button type="button" data-copy="cmd1">Copy</button></div>
+        <p class="fine" style="margin-top: 0;">Nothing is printed when it works. That is normal. The line only removes the "downloaded from the internet" mark from Lumen's files. It doesn't turn off any of your Mac's security settings, and it doesn't touch other apps.</p>
+        <ol class="steps">
+          <li><span>3</span><div><strong>Restart your DAW and rescan plugins.</strong><br>
+            <small>FL Studio: Options &rarr; Manage plugins &rarr; Find installed plugins.<br>
+            Ableton Live: Preferences &rarr; Plug-ins, then Rescan.<br>
+            Logic Pro: Logic Pro &rarr; Settings &rarr; Plug-in Manager, select Lumen, click Reset &amp; Rescan Selection.</small></div></li>
+        </ol>
+
+        <h2>Still blocked?</h2>
+        <p><strong>Use the Privacy &amp; Security setting.</strong> Open <strong>System Settings &rarr; Privacy &amp; Security</strong>, scroll down to the Security section, find the message about Lumen and click <strong>Open Anyway</strong>. Then try opening Lumen again.</p>
+        <p><strong>If macOS says Lumen is "damaged".</strong> Run this line in Terminal, then try again:</p>
+        <div class="cmd" id="cmd2"><span>find ~/Library/Audio/Plug-Ins /Applications -maxdepth 2 -iname "Lumen*" -exec codesign --force --deep --sign - {} \;</span><button type="button" data-copy="cmd2">Copy</button></div>
+        <p class="fine">Still stuck? Email <a href="mailto:support@lumenaudiovst.com">support@lumenaudiovst.com</a> with your Mac model, macOS version and DAW. We'll sort it out.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner legal-footer">
+      <span class="logo logo-small">LUMEN</span>
+      <a href="legal/terms.html">License &amp; Terms</a>
+      <a href="legal/privacy.html">Privacy &amp; Data</a>
+      <a href="legal/refunds.html">Refund Policy</a>
+      <a href="legal/international.html">International Use</a>
+      <a href="mailto:support@lumenaudiovst.com">Contact</a>
+    </div>
+  </footer>
+  <script src="mac-help.js"></script>
+</body>
+</html>

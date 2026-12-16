@@ -454,6 +454,46 @@ inline void stressTests()
 #if LUMEN_LICENSING
 // Makes every LumenProcessor created from now on start out licensed (a saved key that the fake server accepts),
 // so the audio tests in a licensed build are not cut short by the demo limit.
+// The arpeggiator inside the plugin (its pattern logic is tested on its own by Tools/ArpTest.cpp).
+inline void arpTests()
+{
+    std::printf ("Arpeggiator in the plugin:\n");
+    auto level = [] (bool arpOn, double holdSeconds, double totalSeconds, int rate, bool useHostTempo) -> float
+    {
+        LumenProcessor p;
+        p.setPlayConfigDetails (0, 2, 48000.0, 512);
+        p.prepareToPlay (48000.0, 512);
+        for (int i = 0; i < p.getNumPresets(); ++i) if (p.getPresetName (i) == "House Pluck") p.loadPreset (i);
+        p.apvts.getParameter ("arpOn")->setValueNotifyingHost (arpOn ? 1.0f : 0.0f);
+        p.apvts.getParameter ("arpRate")->setValueNotifyingHost (p.apvts.getParameter ("arpRate")->convertTo0to1 ((float) rate));
+        (void) useHostTempo;
+        juce::MidiBuffer midi;
+        for (int n : { 48, 52, 55 }) { midi.addEvent (juce::MidiMessage::noteOn (1, n, 0.9f), 0);
+                                       midi.addEvent (juce::MidiMessage::noteOff (1, n), (int) (holdSeconds * 48000.0)); }
+        const int blocks = (int) (totalSeconds * 48000.0 / 512.0);
+        double acc = 0.0; int count = 0;
+        for (int b = 0; b < blocks; ++b)
+        {
+            juce::AudioBuffer<float> buf (2, 512);
+            juce::MidiBuffer thisBlock;
+            for (const auto m : midi)
+                if (m.samplePosition >= b * 512 && m.samplePosition < (b + 1) * 512) thisBlock.addEvent (m.getMessage(), m.samplePosition - b * 512);
+            p.processBlock (buf, thisBlock);
+            if (b >= blocks - 94) { acc += buf.getRMSLevel (0, 0, 512); ++count; }   // the last second
+        }
+        return count > 0 ? (float) (acc / count) : 0.0f;
+    };
+    const float plain = level (false, 6.0, 5.0, 3, false);
+    const float arped = level (true, 6.0, 5.0, 3, false);
+    check ("held chord with the arpeggiator keeps playing new notes, a plain pluck chord has died away",
+           arped > 0.003f && arped > 4.0f * plain, "arp " + juce::String (arped, 5) + " plain " + juce::String (plain, 5));
+    const float after = level (true, 2.0, 12.0, 3, false);
+    check ("letting go of the keys stops the pattern: silence a few seconds later", after < 1.0e-3f, juce::String (after, 6));
+    float worst = 1.0f;
+    for (int rate = 0; rate < 6; ++rate) worst = juce::jmin (worst, level (true, 6.0, 5.0, rate, false));
+    check ("every rate plays", worst > 0.001f, juce::String (worst, 5));
+}
+
 inline FakeServer& licensedFixture()
 {
     static FakeServer srv;

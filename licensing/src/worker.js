@@ -3,6 +3,7 @@
 //   POST /v1/activate       {key, deviceId, platform, version}  -> adds this computer (max 2) or says device_limit
 //   POST /v1/validate       {key, deviceId}                      -> is this computer still activated?
 //   POST /v1/deactivate     {key, deviceId}                      -> frees this computer's slot
+//   POST /v1/trial          {email, os, updates, website}       -> emails the free trial download links (website form)
 //   POST /v1/reset-devices  {key, email}                         -> frees all slots (owner's email must match, max 3 per 30 days)
 //   GET  /v1/session-key?session_id=cs_...                       -> the key for a new purchase (thank-you page)
 //   GET  /v1/emailed?session_id=cs_...                           -> has this checkout been emailed? (used by the backup checker)
@@ -10,6 +11,7 @@
 //   POST /admin/create | /admin/revoke | /admin/reset ; GET /admin/lookup   (Bearer ADMIN_TOKEN)
 
 import { buildEmail } from "../../tools/download-email.mjs";
+import { buildTrialEmail } from "../../tools/trial-email.mjs";
 
 const KEY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
 const KEY_RE = /^LUMEN(-[A-HJ-NP-Z2-9]{5}){4}$/;
@@ -112,6 +114,7 @@ export async function handle(request, env, ctx = {}, now = Math.floor(Date.now()
         case "/v1/validate": return withCors(await validate(env, body, now));
         case "/v1/deactivate": return withCors(await deactivate(env, body));
         case "/v1/reset-devices": return withCors(await resetDevices(env, body, now));
+        case "/v1/trial": return withCors(await trialRequest(env, body, now));
       }
     }
     return withCors(fail(404, "not_found"));
@@ -203,6 +206,43 @@ async function resetDevices(env, body, now) {
   await env.DB.prepare("UPDATE licenses SET reset_count = ?2, last_reset = ?3 WHERE id = ?1")
     .bind(lic.id, recent ? row.reset_count + 1 : 1, now).run();
   await env.DB.prepare("DELETE FROM devices WHERE license_id = ?1").bind(lic.id).run();
+  return json({ ok: true }, 200);
+}
+
+// ---------------------------------------------------------------- free trial
+
+const EMAIL_RE = /^[^\s@<>",;:()\[\]\\]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+const TRIAL_REPEAT_SECONDS = 60;       // the same address can ask again after this long (e.g. the email went to spam)
+const TRIAL_PER_HOUR = 300;            // safety valve: stops anyone from using the form to send a flood of emails
+
+async function trialRequest(env, body, now) {
+  // a hidden field real visitors never fill in: bots do
+  if (typeof body.website === "string" && body.website.trim() !== "") return json({ ok: true }, 200);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (email.length > 254 || !EMAIL_RE.test(email)) return fail(400, "bad_email");
+  if (!env.RESEND_API_KEY) return fail(503, "email_not_set_up");
+  const os = body.os === "mac" || body.os === "windows" ? body.os : "other";
+
+  const recent = await env.DB.prepare("SELECT created_at FROM trial_requests WHERE email = ?1 AND emailed = 1 ORDER BY created_at DESC LIMIT 1").bind(email).first();
+  if (recent && now - recent.created_at < TRIAL_REPEAT_SECONDS) return json({ ok: true, repeat: true }, 200);   // just sent: don't send again
+  const hour = await env.DB.prepare("SELECT COUNT(*) AS n FROM trial_requests WHERE created_at > ?1").bind(now - 3600).first();
+  if (hour && hour.n >= TRIAL_PER_HOUR) return fail(429, "busy");
+
+  await env.DB.prepare("INSERT INTO trial_requests (email, created_at, os, updates) VALUES (?1, ?2, ?3, ?4)")
+    .bind(email, now, os, body.updates === true ? 1 : 0).run();
+  const mail = buildTrialEmail({ siteUrl: env.SITE_URL, os, buyUrl: env.PURCHASE_URL });
+  let ok = false;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: env.FROM_EMAIL || "Lumen <support@lumenaudiovst.com>", to: [email], subject: mail.subject, text: mail.text, html: mail.html,
+                             ...(env.REPLY_TO ? { reply_to: env.REPLY_TO } : {}) }),
+    });
+    ok = res.ok;
+  } catch (e) { console.error("trial email failed", e && e.message); }
+  if (!ok) return fail(502, "email_failed");
+  await env.DB.prepare("UPDATE trial_requests SET emailed = 1 WHERE email = ?1 AND created_at = ?2").bind(email, now).run();
   return json({ ok: true }, 200);
 }
 
