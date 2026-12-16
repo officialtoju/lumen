@@ -163,6 +163,35 @@ h2 { font-size: clamp(30px, 4vw, 46px); letter-spacing: -.025em; line-height: 1.
 .daw-muted { background: var(--grey-bg); }
 .daw-muted strong { color: var(--grey-text); }
 
+/* free trial form */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.trial { text-align: center; }
+.trial-form { margin: 26px auto 0; max-width: 560px; }
+.trial-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.trial-row input[type=email] {
+  flex: 1 1 260px; min-width: 0; padding: 14px 18px; border-radius: 999px;
+  border: 1px solid var(--grey-line); font: inherit; font-size: 16px; color: #0f172a; background: var(--white);
+}
+.trial-row input[type=email]:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+.trial-row .btn { border: 0; cursor: pointer; font-family: inherit; }
+.trial-row .btn[disabled] { opacity: .6; cursor: default; }
+.trial-check { display: block; margin-top: 12px; font-size: 14px; color: var(--grey-text); }
+.trial-msg { min-height: 24px; margin: 14px 0 0; font-weight: 600; }
+.trial-msg.ok { color: #047857; }
+.trial-msg.err { color: #b91c1c; }
+
+/* help pages */
+.callout { margin-top: 18px; padding: 14px 18px; border-radius: var(--radius); background: var(--blue-wash); border: 1px solid #c7d7fb; color: #1e3a8a; }
+.callout strong { display: block; margin-bottom: 2px; }
+.cmd { position: relative; margin: 12px 0 6px; padding: 14px 96px 14px 16px; border-radius: 12px; background: #0f172a; color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; line-height: 1.5; word-break: break-all; text-align: left; }
+.cmd button { position: absolute; top: 10px; right: 10px; border: 0; border-radius: 8px; padding: 7px 12px; font: 600 13px Inter, sans-serif;
+  background: var(--blue); color: #fff; cursor: pointer; }
+.cmd button:hover { background: var(--blue-deep); }
+.help h2 { margin-top: 36px; }
+.help .steps li small { display: block; margin-top: 4px; }
+
 /* faq */
 details {
   background: var(--white); border: 1px solid var(--grey-line); border-radius: var(--radius);

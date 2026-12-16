@@ -79,3 +79,44 @@
   }
   document.getElementById("year").textContent = new Date().getFullYear();
 })();
+
+// Free trial form: sends the email to the licence server, which emails the download links straight away.
+(function () {
+  const form = document.getElementById("trial-form");
+  if (!form) return;
+  const msg = document.getElementById("trial-msg");
+  const button = form.querySelector("button[type=submit]");
+  const ua = (navigator.userAgent || "") + " " + (navigator.platform || "");
+  const os = /Win/i.test(ua) ? "windows" : (/Mac/i.test(ua) && !/iPhone|iPad|iPod/i.test(ua)) ? "mac" : "other";
+  function say(text, kind) { msg.textContent = text; msg.className = "trial-msg" + (kind ? " " + kind : ""); }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    const api = window.LUMEN_LICENSE_API;
+    const email = form.elements.email.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say("Please enter a valid email address.", "err"); form.elements.email.focus(); return; }
+    if (!api) { say("The free trial isn't open yet. Please check back soon.", "err"); return; }
+    button.disabled = true;
+    say("Sending...", "");
+    fetch(api + "/v1/trial", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, os: os, updates: form.elements.updates.checked, website: form.elements.website.value }),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; });
+    }).then(function (res) {
+      if (res.ok) {
+        say("Check your inbox. Your download links are on their way to " + email + ". If you don't see them in a minute, look in your spam folder.", "ok");
+        form.elements.email.value = "";
+      } else if (res.d && res.d.error === "bad_email") {
+        say("That email address doesn't look right. Please check it and try again.", "err");
+      } else if (res.status === 429) {
+        say("Lots of people are asking right now. Please try again in a few minutes.", "err");
+      } else {
+        say("Something went wrong sending the email. Please try again, or email support@lumenaudiovst.com.", "err");
+      }
+    }).catch(function () {
+      say("Couldn't reach the server. Check your connection and try again.", "err");
+    }).then(function () { button.disabled = false; });
+  });
+})();

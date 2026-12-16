@@ -25,6 +25,7 @@
       <a class="logo" href="#top">LUMEN</a>
       <nav class="nav-links">
         <a href="#sounds">Sounds</a>
+        <a href="#trial">Free trial</a>
         <a href="#features">Features</a>
         <a href="#install">Install</a>
         <a href="#faq">FAQ</a>
@@ -98,9 +99,33 @@
           <button class="sound" data-src="assets/808-sub-glide.mp3"><span class="play"></span><span><strong>808 Sub Glide</strong><em>Bass</em></span></button>
           <button class="sound" data-src="assets/rage-lead.mp3"><span class="play"></span><span><strong>Rage Lead</strong><em>Rage</em></span></button>
           <button class="sound" data-src="assets/rage-bell.mp3"><span class="play"></span><span><strong>Rage Bell</strong><em>Rage</em></span></button>
+          <button class="sound" data-src="assets/plugg-bells.mp3"><span class="play"></span><span><strong>Plugg Bells</strong><em>Arps &middot; plugg</em></span></button>
+          <button class="sound" data-src="assets/house-pluck.mp3"><span class="play"></span><span><strong>House Pluck</strong><em>Arps &middot; house</em></span></button>
+          <button class="sound" data-src="assets/hyper-arp.mp3"><span class="play"></span><span><strong>Hyper Arp</strong><em>Arps &middot; hyperpop</em></span></button>
+          <button class="sound" data-src="assets/dream-plugg.mp3"><span class="play"></span><span><strong>Dream Plugg</strong><em>Arps &middot; plugg</em></span></button>
           <button class="sound" data-src="assets/basic-saw-lead.mp3"><span class="play"></span><span><strong>Basic Saw Lead</strong><em>Basic &middot; no reverb</em></span></button>
           <button class="sound" data-src="assets/analog-brass.mp3"><span class="play"></span><span><strong>Analog Brass</strong><em>Basic &middot; no reverb</em></span></button>
         </div>
+      </div>
+    </section>
+
+    <!-- FREE TRIAL -->
+    <section class="section section-grey" id="trial">
+      <div class="wrap narrow trial">
+        <p class="eyebrow">Free trial</p>
+        <h2>Try Lumen free.</h2>
+        <p class="section-lead">21 of Lumen's sounds, including keys, pads, bells, leads, bass, plucks and arps. No licence key and no card. Enter your email and we'll send the Mac and Windows downloads to your inbox right away.</p>
+        <form id="trial-form" class="trial-form" novalidate>
+          <div class="trial-row">
+            <label class="sr-only" for="trial-email">Email address</label>
+            <input id="trial-email" type="email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
+            <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <button class="btn" type="submit">Send me the free trial</button>
+          </div>
+          <label class="trial-check"><input type="checkbox" name="updates"> Also send me news about Lumen (optional)</label>
+          <p class="trial-msg" id="trial-msg" role="status" aria-live="polite"></p>
+        </form>
+        <p class="fine">We only use your email to send the trial link, and news if you tick the box. <a href="legal/privacy.html">How we handle data.</a> On a Mac and it won't open? <a href="mac-help.html">Here's the fix.</a></p>
       </div>
     </section>
 
@@ -131,8 +156,12 @@
             <p>Drive, chorus, stereo tremolo, ping-pong delay and reverb. Every preset is mix-ready out of the box.</p>
           </article>
           <article class="feature">
-            <h3>66 presets</h3>
-            <p>Keys, bells, pads, leads, bass and plucks, plus a Rage set of thick, bright, driven synths with up to 7 stacked saws, and a Basic set of clean sounds with no reverb or delay. Sorted in the browser and visible in your DAW's own preset menu.</p>
+            <h3>Built-in arpeggiator</h3>
+            <p>Hold a chord and Lumen plays it as a pattern, locked to your DAW's tempo. Six patterns, notes from 1/4 to 1/32 with triplets, swing, gate and up to 3 octaves. 12 ready-made Arps for plugg, house, hyperpop and rage beats.</p>
+          </article>
+          <article class="feature">
+            <h3>78 presets</h3>
+            <p>Keys, bells, pads, leads, bass and plucks, plus a Rage set of thick, bright, driven synths with up to 7 stacked saws, a Basic set of clean sounds with no reverb or delay, and the Arps. Sorted in the browser.</p>
           </article>
         </div>
       </div>
@@ -208,7 +237,7 @@
               <small>Mac: <code>~/Library/Audio/Plug-Ins/VST3/</code><br>Windows: <code>C:\Program Files\Common Files\VST3\</code></small></div></li>
             <li><span>3</span><div><strong>Rescan plugins.</strong> In FL Studio: Options &rarr; Manage plugins &rarr; Find installed plugins.</div></li>
           </ol>
-          <p class="fine">Using Logic? Copy <code>Lumen.component</code> (in the Mac zip) to <code>~/Library/Audio/Plug-Ins/Components/</code>.</p>
+          <p class="fine">Using Logic? Copy <code>Lumen.component</code> (in the Mac zip) to <code>~/Library/Audio/Plug-Ins/Components/</code>. On a Mac, macOS may block Lumen the first time: <a href="mac-help.html">here's how to open it</a>.</p>
         </div>
         <div class="daws">
           <div class="daw"><strong>FL Studio</strong><span>VST3 &middot; Mac &amp; Windows</span></div>
@@ -246,8 +275,12 @@
           <p>Your email and billing details for your order and licence, and a scrambled device code when you activate. We never see your card number or your music, and we don't sell data. <a href="legal/privacy.html">Read how data is shared and stored.</a></p>
         </details>
         <details>
+          <summary>Is there a free trial?</summary>
+          <p>Yes. <a href="#trial">Enter your email</a> and we send you the download links straight away. The trial has 21 of the sounds, needs no licence key, and installs next to the full version.</p>
+        </details>
+        <details>
           <summary>My Mac says the plugin can't be opened.</summary>
-          <p>Lumen isn't signed with an Apple developer certificate yet. Open Terminal and run <code>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Lumen.vst3</code>, then rescan in your DAW.</p>
+          <p>macOS blocks apps that aren't from the App Store or an identified developer, and Lumen isn't registered with Apple yet. It takes 30 seconds to fix: open Terminal, paste one line and press Enter. <a href="mac-help.html">Step by step instructions.</a></p>
         </details>
         <details>
           <summary>Windows shows a SmartScreen warning.</summary>
