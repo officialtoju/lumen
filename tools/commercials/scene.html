@@ -1,0 +1,212 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #05030c; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #05030c;
+           font-family: 'Inter', 'DejaVu Sans', Arial, sans-serif; color: #fff; }
+  #bg, #rings, #flash { position: absolute; inset: 0; }
+  #rings div { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 3px solid rgba(160,120,255,.35); }
+  #flash { background: #fff; opacity: 0; pointer-events: none; z-index: 20; }
+  #uiwrap { position: absolute; left: 60px; top: 610px; width: 960px; height: 700px; z-index: 5; }
+  #ui { position: absolute; inset: 0; overflow: hidden; border-radius: 28px;
+        box-shadow: 0 0 80px rgba(150,90,255,.55), 0 0 0 3px rgba(190,150,255,.55); background: #0b0716; }
+  #ui img { position: absolute; left: 0; top: 0; width: 1560px; height: 998px; transform-origin: 0 0; display: none; }
+  .line { position: absolute; left: 40px; width: 1000px; text-align: center; font-weight: 900; line-height: 1.04;
+          letter-spacing: -1px; text-shadow: 0 6px 40px rgba(0,0,0,.7); z-index: 10; opacity: 0; }
+  .line.top { top: 190px; }
+  .line.bottom { top: 1400px; }
+  .line.mid { top: 700px; }
+  .accent { background: linear-gradient(90deg, #b57bff, #4fd8ff 60%, #ff7bd5); -webkit-background-clip: text;
+            background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 6px 30px rgba(120,80,255,.6)); }
+  .small { font-size: 46px; font-weight: 700; letter-spacing: 0; opacity: .9; }
+  #logo { position: absolute; left: 0; width: 1080px; text-align: center; top: 520px; font-size: 230px; font-weight: 900;
+          letter-spacing: 14px; opacity: 0; z-index: 10; }
+  #url { position: absolute; left: 90px; width: 900px; top: 1150px; text-align: center; font-size: 62px; font-weight: 800;
+         padding: 30px 0; border-radius: 80px; background: linear-gradient(90deg, #7b4dff, #2fb8ff); opacity: 0; z-index: 10;
+         box-shadow: 0 0 70px rgba(100,120,255,.7); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div>
+  <div id="rings"></div>
+  <div id="uiwrap"><div id="ui"></div></div>
+  <div id="logo" class="accent">LUMEN</div>
+  <div id="url"></div>
+  <div id="flash"></div>
+</div>
+<script>
+const SKINS = {
+  light: '../../site/assets/lumen-ui.png',
+  dark: '../../site/assets/lumen-ui-dark.png',
+  glow: '../../site/assets/lumen-ui-glow.png',
+  blue: '../../site/assets/lumen-ui-glow-blue.png',
+};
+// Regions of the 1560x998 plugin screenshot: [x, y, w, h]
+const R = {
+  full: [0, 0, 1560, 998],
+  browser: [10, 90, 700, 800],
+  osc: [330, 90, 725, 200],
+  fm: [1055, 90, 495, 200],
+  oscfm: [330, 90, 1220, 200],
+  filter: [330, 290, 405, 200],
+  effects: [330, 690, 785, 200],
+  arp: [1115, 690, 435, 200],
+};
+
+// Timeline is in beats (147 BPM). 48 beats = 12 bars = about 19.6 s. The beat drops at beat 8.
+const ADS = {
+  new: {
+    cam: [{ t: 0, r: 'full' }, { t: 12, r: 'full' }, { t: 16, r: 'browser' }, { t: 24, r: 'arp' }, { t: 32, r: 'full' }],
+    skins: [{ t: 0, s: 'glow' }, { t: 32, s: 'light' }, { t: 34, s: 'dark' }, { t: 36, s: 'glow' }, { t: 38, s: 'blue' }],
+    lines: [
+      { t0: 0, t1: 4, pos: 'mid', size: 120, html: 'Never made<br>a beat?' },
+      { t0: 4, t1: 8, pos: 'mid', size: 150, html: '<span class="accent">Start here.</span>' },
+      { t0: 8, t1: 12, pos: 'top', size: 120, html: '<span class="accent">78</span> presets.' },
+      { t0: 12, t1: 16, pos: 'top', size: 110, html: 'Pick one.<br>Play.' },
+      { t0: 16, t1: 20, pos: 'top', size: 104, html: 'No sound design<br>needed.' },
+      { t0: 20, t1: 24, pos: 'top', size: 104, html: 'Rage. Keys.<br>Bells. Pads.' },
+      { t0: 24, t1: 28, pos: 'top', size: 110, html: 'Turn on<br>the <span class="accent">arp.</span>' },
+      { t0: 28, t1: 32, pos: 'top', size: 110, html: 'Instant<br>melody.' },
+      { t0: 32, t1: 40, pos: 'top', size: 110, html: 'Pick your<br><span class="accent">look.</span>' },
+      { t0: 32, t1: 36, pos: 'bottom', size: 70, cls: 'small', html: 'Light &middot; Dark' },
+      { t0: 36, t1: 40, pos: 'bottom', size: 70, cls: 'small', html: 'Glow &middot; Glow blue' },
+    ],
+    cta: { t: 40, line1: 'Try it <span class="accent">free.</span>', url: 'lumenaudiovst.com', sub: 'VST3 &middot; AU &middot; Standalone' },
+  },
+  pro: {
+    cam: [{ t: 0, r: 'full' }, { t: 12, r: 'oscfm' }, { t: 16, r: 'osc' }, { t: 18, r: 'fm' }, { t: 20, r: 'filter' },
+          { t: 24, r: 'effects' }, { t: 28, r: 'arp' }, { t: 32, r: 'browser' }, { t: 36, r: 'full' }],
+    skins: [{ t: 0, s: 'glow' }],
+    lines: [
+      { t0: 0, t1: 4, pos: 'mid', size: 112, html: 'Same presets.<br>Every plugin.' },
+      { t0: 4, t1: 8, pos: 'mid', size: 150, html: '<span class="accent">Not this one.</span>' },
+      { t0: 8, t1: 12, pos: 'top', size: 110, html: 'Real depth.<br><span class="accent">Real control.</span>' },
+      { t0: 12, t1: 16, pos: 'top', size: 104, html: 'Two oscillators.<br>Unison. Sub.' },
+      { t0: 16, t1: 18, pos: 'top', size: 104, html: 'Detune.<br>Spread.' },
+      { t0: 18, t1: 20, pos: 'top', size: 104, html: '<span class="accent">FM / Tine</span><br>layer.' },
+      { t0: 20, t1: 24, pos: 'top', size: 104, html: 'Ladder filter.<br>Dual envelopes.' },
+      { t0: 24, t1: 28, pos: 'top', size: 104, html: 'Drive. Delay.<br>Reverb.' },
+      { t0: 28, t1: 32, pos: 'top', size: 104, html: 'Built-in<br><span class="accent">arpeggiator.</span>' },
+      { t0: 32, t1: 36, pos: 'top', size: 104, html: '<span class="accent">78</span> presets<br>to start.' },
+      { t0: 36, t1: 40, pos: 'top', size: 110, html: 'Yours to<br>tear apart.' },
+    ],
+    cta: { t: 40, line1: '<span class="accent">$49.99.</span>', url: 'lumenaudiovst.com', sub: 'Free trial &middot; 4-day refund' },
+  },
+};
+
+const params = new URLSearchParams(location.search);
+const AD = ADS[params.get('ad') || 'new'];
+
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const outBack = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+
+// build DOM
+const ui = $('#ui');
+const imgs = {};
+for (const k in SKINS) { const im = new Image(); im.src = SKINS[k]; ui.appendChild(im); imgs[k] = im; }
+const rings = $('#rings');
+for (let i = 0; i < 4; i++) { const d = document.createElement('div'); rings.appendChild(d); }
+const lineEls = AD.lines.map((l) => {
+  const e = document.createElement('div');
+  e.className = 'line ' + l.pos + (l.cls ? ' ' + l.cls : '');
+  e.style.fontSize = l.size + 'px';
+  e.innerHTML = l.html;
+  $('#stage').appendChild(e);
+  return e;
+});
+const ctaLine = document.createElement('div');
+ctaLine.className = 'line mid';
+ctaLine.style.fontSize = '120px';
+ctaLine.style.top = '800px';
+ctaLine.innerHTML = AD.cta.line1;
+$('#stage').appendChild(ctaLine);
+const ctaSub = document.createElement('div');
+ctaSub.className = 'line small';
+ctaSub.style.top = '1330px';
+ctaSub.style.fontSize = '52px';
+ctaSub.innerHTML = AD.cta.sub;
+$('#stage').appendChild(ctaSub);
+$('#url').textContent = AD.cta.url;
+
+function camState(b) {
+  const regs = AD.cam;
+  let prev = regs[0], cur = regs[0];
+  for (let i = 0; i < regs.length; i++) { if (regs[i].t <= b) { cur = regs[i]; prev = regs[Math.max(0, i - 1)]; } }
+  const f = (r) => { const [x, y, w, h] = R[r]; const z = Math.min(936 / w, 676 / h); return { z, cx: x + w / 2, cy: y + h / 2, vw: w * z + 24, vh: h * z + 24 }; };
+  const a = f(prev.r), c = f(cur.r), p = ease(clamp((b - cur.t) / 1));
+  const m = (k) => a[k] + (c[k] - a[k]) * p;
+  return { z: m('z'), cx: m('cx'), cy: m('cy'), vw: m('vw'), vh: m('vh') };
+}
+
+window.draw = function (b) {
+  const pulse = Math.exp(-5 * (b % 1));
+  // background
+  const hue = 262 + Math.sin(b / 6) * 25;
+  $('#bg').style.background =
+    `radial-gradient(900px 900px at ${30 + 20 * Math.sin(b / 5)}% ${25 + 8 * pulse}%, hsla(${hue},90%,45%,.55), transparent 70%),` +
+    `radial-gradient(1000px 1000px at ${75 - 15 * Math.cos(b / 7)}% 85%, hsla(${hue + 70},90%,45%,.45), transparent 70%), #05030c`;
+  [...rings.children].forEach((d, i) => {
+    const s = 500 + i * 380 + pulse * 40 + (b * 12) % 380;
+    d.style.width = d.style.height = s + 'px';
+    d.style.marginLeft = d.style.marginTop = -s / 2 + 'px';
+    d.style.opacity = (0.5 - i * 0.1) * (b >= 40 ? 1 : 0.6);
+  });
+
+  // plugin window
+  const slam = clamp((b - 8) / 1);
+  const ctaT = AD.cta.t;
+  const uiVis = b >= 8 && b < ctaT ? 1 : 0;
+  const fadeOut = b >= ctaT - 0.5 ? clamp(1 - (b - (ctaT - 0.5)) / 0.5) : 1;
+  const wrap = $('#uiwrap');
+  wrap.style.opacity = uiVis * fadeOut;
+  wrap.style.transform = `scale(${(1 + 0.18 * (1 - ease(slam))) * (1 + 0.012 * pulse)})`;
+  let skin = AD.skins[0].s;
+  for (const s of AD.skins) if (b >= s.t) skin = s.s;
+  for (const k in imgs) imgs[k].style.display = k === skin ? 'block' : 'none';
+  const c = camState(b);
+  const im = imgs[skin];
+  wrap.style.left = (540 - c.vw / 2) + 'px';
+  wrap.style.top = (960 - c.vh / 2) + 'px';
+  wrap.style.width = c.vw + 'px';
+  wrap.style.height = c.vh + 'px';
+  im.style.transform = `translate(${c.vw / 2 - c.cx * c.z}px, ${c.vh / 2 - c.cy * c.z}px) scale(${c.z})`;
+
+  // text lines
+  AD.lines.forEach((l, i) => {
+    const e = lineEls[i];
+    const p = clamp((b - l.t0) / 0.5);
+    const out = clamp((l.t1 - b) / 0.25);
+    const vis = b >= l.t0 && b < l.t1;
+    e.style.opacity = vis ? Math.min(p, out) : 0;
+    const s = 0.7 + 0.3 * outBack(p);
+    e.style.transform = `scale(${s * (1 + 0.02 * pulse)})`;
+  });
+
+  // flash on drop and CTA
+  const f1 = b >= 8 ? clamp(1 - (b - 8) / 0.6) * 0.55 : 0;
+  const f2 = b >= ctaT ? clamp(1 - (b - ctaT) / 0.5) * 0.5 : 0;
+  $('#flash').style.opacity = Math.max(f1, f2);
+
+  // call to action
+  const cp = clamp((b - ctaT) / 0.6);
+  const logo = $('#logo');
+  logo.style.opacity = b >= ctaT ? cp : 0;
+  logo.style.transform = `scale(${0.7 + 0.3 * outBack(cp) + 0.015 * pulse})`;
+  ctaLine.style.opacity = b >= ctaT ? clamp((b - ctaT - 0.5) / 0.5) : 0;
+  ctaLine.style.transform = `scale(${0.8 + 0.2 * outBack(clamp((b - ctaT - 0.5) / 0.6))})`;
+  const u = $('#url');
+  u.style.opacity = b >= ctaT + 1 ? clamp((b - ctaT - 1) / 0.5) : 0;
+  u.style.transform = `scale(${1 + 0.03 * pulse})`;
+  ctaSub.style.opacity = b >= ctaT + 2 ? clamp((b - ctaT - 2) / 0.5) : 0;
+};
+
+window.ready = Promise.all(Object.values(imgs).map((i) => (i.complete ? 1 : new Promise((r) => (i.onload = r)))))
+  .then(() => document.fonts.ready);
+</script>
+</body>
+</html>
