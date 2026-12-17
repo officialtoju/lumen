@@ -1,7 +1,7 @@
 name: Square video
 
 # Crops a portrait video in the repo to a 1080x1080 square (Instagram square format).
-# ypos: where the square sits in the frame, 0 = top, 0.5 = middle, 1 = bottom.
+# Makes two versions: "plugin" (bottom of the frame) and "face" (top of the frame).
 
 on:
   push:
@@ -11,9 +11,6 @@ on:
       video:
         description: "Path of the video in the repo"
         default: "snapgram.io_8cifv0q4jt0z.mp4"
-      ypos:
-        description: "Vertical position of the square: 0 = top, 0.5 = middle, 1 = bottom"
-        default: "0.5"
       tag:
         description: "Pre-release tag to publish under"
         default: "square-1"
@@ -30,45 +27,41 @@ jobs:
       - name: Crop
         env:
           VIDEO: ${{ inputs.video || 'snapgram.io_8cifv0q4jt0z.mp4' }}
-          YPOS: ${{ inputs.ypos || '0.5' }}
         run: |
           set -euo pipefail
-          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate:format=duration -of compact "$VIDEO"
+          mkdir -p out sheet
           W=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$VIDEO")
           H=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$VIDEO")
-          # square side = the smaller of width and height
-          S=$(( W < H ? W : H ))
-          X=$(awk -v w=$W -v s=$S -v p=$YPOS -v h=$H 'BEGIN { if (w > h) printf "%d", int((w - s) * p / 2) * 2; else print 0 }')
-          Y=$(awk -v h=$H -v s=$S -v p=$YPOS -v w=$W 'BEGIN { if (h > w) printf "%d", int((h - s) * p / 2) * 2; else print 0 }')
-          echo "crop ${S}x${S} at x=$X y=$Y"
-          mkdir -p out
-          ffmpeg -loglevel error -y -i "$VIDEO" \
-            -vf "crop=$S:$S:$X:$Y,scale=1080:1080:flags=lanczos,setsar=1" \
-            -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -movflags +faststart \
-            -c:a aac -b:a 192k out/Lumen-Producer-Square.mp4
-          ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of compact out/Lumen-Producer-Square.mp4
-          # contact sheet: 4 source frames (with the crop box) above the same 4 cropped frames
           D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$VIDEO")
-          mkdir -p sheet
-          for i in 1 2 3 4; do
-            T=$(awk -v d=$D -v i=$i 'BEGIN { printf "%.2f", d * i / 5 }')
-            ffmpeg -loglevel error -y -ss $T -i "$VIDEO" -frames:v 1 \
-              -vf "drawbox=x=$X:y=$Y:w=$S:h=$S:color=red@0.9:t=6,scale=270:-1" sheet/src$i.png
-            ffmpeg -loglevel error -y -ss $T -i out/Lumen-Producer-Square.mp4 -frames:v 1 -vf "scale=270:270" sheet/crop$i.png
+          S=$(( W < H ? W : H ))
+          # two crops: "plugin" keeps the bottom of the frame (DAW + Lumen), "face" keeps the top (producer + DAW)
+          for V in "plugin 1" "face 0"; do
+            set -- $V
+            NAME=$1; YPOS=$2
+            X=$(awk -v w=$W -v s=$S -v p=$YPOS -v h=$H 'BEGIN { if (w > h) printf "%d", int((w - s) * p / 2) * 2; else print 0 }')
+            Y=$(awk -v h=$H -v s=$S -v p=$YPOS -v w=$W 'BEGIN { if (h > w) printf "%d", int((h - s) * p / 2) * 2; else print 0 }')
+            echo "$NAME: crop ${S}x${S} at x=$X y=$Y"
+            ffmpeg -loglevel error -y -i "$VIDEO" \
+              -vf "crop=$S:$S:$X:$Y,scale=1080:1080:flags=lanczos,setsar=1" \
+              -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -movflags +faststart \
+              -c:a aac -b:a 192k "out/Lumen-Producer-Square-$NAME.mp4"
+            ffprobe -v error -show_entries stream=codec_type,width,height:format=duration -of compact "out/Lumen-Producer-Square-$NAME.mp4"
+            for i in 1 2 3 4; do
+              T=$(awk -v d=$D -v i=$i 'BEGIN { printf "%.2f", d * i / 5 }')
+              ffmpeg -loglevel error -y -ss $T -i "out/Lumen-Producer-Square-$NAME.mp4" -frames:v 1 -vf "scale=270:270" sheet/$NAME-$i.png
+            done
+            ffmpeg -loglevel error -y -i sheet/$NAME-1.png -i sheet/$NAME-2.png -i sheet/$NAME-3.png -i sheet/$NAME-4.png \
+              -filter_complex "hstack=inputs=4" sheet/$NAME-row.png
           done
-          ffmpeg -loglevel error -y -i sheet/src1.png -i sheet/src2.png -i sheet/src3.png -i sheet/src4.png \
-            -filter_complex "hstack=inputs=4" sheet/row1.png
-          ffmpeg -loglevel error -y -i sheet/crop1.png -i sheet/crop2.png -i sheet/crop3.png -i sheet/crop4.png \
-            -filter_complex "hstack=inputs=4" sheet/row2.png
-          ffmpeg -loglevel error -y -i sheet/row1.png -i sheet/row2.png -filter_complex "vstack=inputs=2" sheet/sheet.jpg
+          ffmpeg -loglevel error -y -i sheet/plugin-row.png -i sheet/face-row.png -filter_complex "vstack=inputs=2" sheet/sheet.jpg
       - name: Publish pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || format('square-{0}', github.run_number) }}
         run: |
-          gh release create "$TAG" out/Lumen-Producer-Square.mp4 --prerelease \
+          gh release create "$TAG" out/Lumen-Producer-Square-*.mp4 --prerelease \
             --title "Square video ($TAG)" --notes "Promo video. Not a plugin release." \
-            || gh release upload "$TAG" out/Lumen-Producer-Square.mp4 --clobber
+            || gh release upload "$TAG" out/Lumen-Producer-Square-*.mp4 --clobber
       - name: Save the contact sheet on a branch so it can be reviewed
         run: |
           git config user.name "github-actions"
