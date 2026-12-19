@@ -192,15 +192,6 @@ jobs:
         with:
           name: Lumen-Site-Assets
           path: site-assets
-      - name: TEMP review screenshots
-        if: github.event_name == 'pull_request'
-        run: |
-          mkdir -p /tmp/ui && cp demos/lumen-ui-glow.png demos/lumen-ui.png /tmp/ui/
-          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
-          git checkout -q --orphan ui-check
-          git rm -rfq . || true
-          cp /tmp/ui/*.png .
-          git add *.png && git commit -qm "UI screenshots" && git push -qf origin ui-check
 
   # The same tests, in a build with licence keys switched on (also screenshots the key panels).
   licensed-build:
