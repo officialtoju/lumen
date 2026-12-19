@@ -510,11 +510,206 @@ juce::String LumenProcessor::getPresetName (int index) const
     return juce::isPositiveAndBelow (index, (int) ps.size()) ? ps[(size_t) index].name : juce::String();
 }
 
+juce::String LumenProcessor::getDisplayName() const
+{
+    return randomName.isNotEmpty() ? randomName : getPresetName (currentPreset);
+}
+
+void LumenProcessor::randomizeSound()
+{
+    randomizeSound (juce::Random::getSystemRandom());
+}
+
+void LumenProcessor::randomizeSound (juce::Random& rnd)
+{
+    // Parameters the dice leaves alone: output level and the arpeggiator (so a random sound can be played with the arp).
+    auto keep = [] (const juce::String& id)
+    {
+        return id == "master" || id.startsWith ("arp");
+    };
+    for (auto* param : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (param))
+            if (! keep (rp->paramID))
+                rp->setValueNotifyingHost (rp->getDefaultValue());
+
+    auto set = [this] (const char* id, float realValue)
+    {
+        if (auto* rp = apvts.getParameter (id)) rp->setValueNotifyingHost (rp->convertTo0to1 (realValue));
+        else jassertfalse;
+    };
+    auto between = [&rnd] (float lo, float hi) { return lo + (hi - lo) * rnd.nextFloat(); };
+    auto pick = [&rnd] (std::initializer_list<float> options)
+    {
+        return *(options.begin() + rnd.nextInt ((int) options.size()));
+    };
+    auto chance = [&rnd] (float p) { return rnd.nextFloat() < p; };
+
+    // waves: 0 sine, 1 triangle, 2 saw, 3 square. FM ratio is an index (see ratioNames).
+    enum Kind { Lead, Pluck, Pad, Bell, Keys, Stab, numKinds };
+    static const char* const kindNames[numKinds] = { "Lead", "Pluck", "Pad", "Bell", "Keys", "Stab" };
+    const int kind = rnd.nextInt (numKinds);
+
+    set ("oscALevel", between (0.7f, 1.0f));
+    set ("width", between (0.3f, 0.8f));
+    set ("reverbMix", between (0.04f, 0.2f));
+    set ("reverbSize", between (0.4f, 0.75f));
+    set ("keyTrack", between (0.4f, 0.9f));
+    set ("velAmp", 0.65f);
+    set ("ladder", chance (0.5f) ? 1.0f : 0.0f);
+    set ("lfoRate", between (3.0f, 7.0f));
+    set ("lfoDelay", between (0.0f, 0.4f));
+    set ("wheelVib", 0.6f);
+
+    const bool bright = chance (0.5f);
+    switch (kind)
+    {
+        case Lead:
+            set ("oscAWave", pick ({ 2, 2, 3, 1 }));
+            set ("oscBWave", pick ({ 2, 3, 1, 0 }));
+            set ("oscBOct", pick ({ 0, 0, 1 }));
+            set ("oscBDetune", between (4.0f, 12.0f));
+            set ("oscBMix", between (0.2f, 0.5f));
+            set ("unison", pick ({ 1, 3, 5, 5, 7 }));
+            set ("uniDetune", between (0.3f, 0.7f));
+            set ("mono", 1.0f);
+            set ("glide", between (0.0f, 0.12f));
+            set ("cutoff", between (bright ? 5000.0f : 2500.0f, bright ? 11000.0f : 6000.0f));
+            set ("res", between (0.05f, 0.3f));
+            set ("fenv", between (0.1f, 0.4f));
+            set ("aA", between (0.001f, 0.01f));
+            set ("aD", between (0.2f, 0.5f));
+            set ("aS", between (0.75f, 0.95f));
+            set ("aR", between (0.08f, 0.25f));
+            set ("fD", between (0.2f, 0.5f));
+            set ("fS", between (0.4f, 0.7f));
+            set ("lfoPitch", between (0.0f, 0.35f));
+            set ("width", between (0.0f, 0.3f));
+            set ("drive", between (0.2f, 0.55f));
+            set ("chorus", between (0.1f, 0.35f));
+            break;
+        case Pluck:
+            set ("oscAWave", pick ({ 2, 3, 2, 1 }));
+            set ("oscBMix", chance (0.5f) ? between (0.2f, 0.5f) : 0.0f);
+            set ("oscBDetune", between (4.0f, 12.0f));
+            set ("unison", pick ({ 1, 3, 3, 5 }));
+            set ("uniDetune", between (0.2f, 0.5f));
+            set ("cutoff", between (1500.0f, 4000.0f));
+            set ("res", between (0.1f, 0.3f));
+            set ("fenv", between (0.5f, 0.85f));
+            set ("aA", 0.001f);
+            set ("aD", between (0.2f, 0.5f));
+            set ("aS", 0.0f);
+            set ("aR", between (0.1f, 0.3f));
+            set ("fA", 0.001f);
+            set ("fD", between (0.12f, 0.3f));
+            set ("fS", 0.0f);
+            set ("width", between (0.5f, 0.9f));
+            set ("drive", between (0.1f, 0.4f));
+            set ("chorus", between (0.1f, 0.3f));
+            set ("delayMix", chance (0.5f) ? between (0.1f, 0.25f) : 0.0f);
+            set ("delayTime", pick ({ 214.0f, 300.0f, 375.0f }));
+            break;
+        case Pad:
+            set ("oscAWave", pick ({ 2, 2, 1 }));
+            set ("oscBWave", pick ({ 2, 1 }));
+            set ("oscBDetune", between (5.0f, 12.0f));
+            set ("oscBMix", between (0.3f, 0.6f));
+            set ("unison", pick ({ 3, 5, 5, 6 }));
+            set ("uniDetune", between (0.4f, 0.7f));
+            set ("cutoff", between (900.0f, 3500.0f));
+            set ("res", between (0.05f, 0.25f));
+            set ("fenv", between (0.1f, 0.4f));
+            set ("aA", between (0.2f, 1.2f));
+            set ("aD", between (0.8f, 2.0f));
+            set ("aS", between (0.7f, 0.95f));
+            set ("aR", between (1.0f, 2.5f));
+            set ("fA", between (0.2f, 1.0f));
+            set ("fD", between (0.8f, 2.0f));
+            set ("fS", between (0.4f, 0.8f));
+            set ("width", between (0.7f, 1.0f));
+            set ("drive", between (0.0f, 0.15f));
+            set ("chorus", between (0.3f, 0.6f));
+            set ("reverbMix", between (0.25f, 0.45f));
+            set ("reverbSize", between (0.65f, 0.85f));
+            break;
+        case Bell:
+            set ("oscAWave", 0.0f);
+            set ("oscALevel", between (0.3f, 0.8f));
+            set ("oscBMix", 0.0f);
+            set ("fmLevel", between (0.6f, 1.0f));
+            set ("fmRatio", pick ({ 3, 4, 5, 6, 7, 8 }));
+            set ("fmIndex", between (0.3f, 0.7f));
+            set ("fmDecay", between (0.6f, 2.0f));
+            set ("fmTine", between (0.3f, 0.6f));
+            set ("cutoff", between (10000.0f, 16000.0f));
+            set ("res", 0.0f);
+            set ("fenv", 0.0f);
+            set ("aA", 0.001f);
+            set ("aD", between (0.8f, 2.0f));
+            set ("aS", 0.0f);
+            set ("aR", between (0.3f, 1.0f));
+            set ("width", between (0.5f, 0.8f));
+            set ("drive", between (0.0f, 0.25f));
+            set ("chorus", between (0.2f, 0.4f));
+            set ("reverbMix", between (0.1f, 0.3f));
+            break;
+        case Keys:
+            set ("oscAWave", pick ({ 0, 1, 1 }));
+            set ("oscBMix", 0.0f);
+            set ("fmLevel", between (0.3f, 0.7f));
+            set ("fmRatio", pick ({ 1, 2, 5 }));
+            set ("fmIndex", between (0.15f, 0.4f));
+            set ("fmDecay", between (0.4f, 1.5f));
+            set ("fmTine", between (0.2f, 0.5f));
+            set ("cutoff", between (3000.0f, 8000.0f));
+            set ("res", between (0.0f, 0.15f));
+            set ("fenv", between (0.2f, 0.4f));
+            set ("aA", 0.003f);
+            set ("aD", between (1.0f, 2.0f));
+            set ("aS", between (0.2f, 0.5f));
+            set ("aR", between (0.3f, 0.6f));
+            set ("fD", between (0.3f, 0.8f));
+            set ("fS", between (0.2f, 0.5f));
+            set ("width", between (0.4f, 0.8f));
+            set ("drive", between (0.0f, 0.2f));
+            set ("chorus", between (0.3f, 0.5f));
+            set ("tremDepth", chance (0.4f) ? between (0.1f, 0.3f) : 0.0f);
+            set ("reverbMix", between (0.1f, 0.25f));
+            break;
+        case Stab:
+        default:
+            set ("oscAWave", pick ({ 2, 3 }));
+            set ("oscBMix", 0.0f);
+            set ("unison", pick ({ 3, 5, 5, 7 }));
+            set ("uniDetune", between (0.3f, 0.6f));
+            set ("cutoff", between (1500.0f, 3500.0f));
+            set ("res", between (0.1f, 0.35f));
+            set ("fenv", between (0.5f, 0.8f));
+            set ("aA", 0.002f);
+            set ("aD", between (0.15f, 0.4f));
+            set ("aS", between (0.0f, 0.1f));
+            set ("aR", between (0.06f, 0.15f));
+            set ("fA", 0.002f);
+            set ("fD", between (0.12f, 0.3f));
+            set ("fS", between (0.0f, 0.15f));
+            set ("width", between (0.6f, 0.9f));
+            set ("drive", between (0.3f, 0.55f));
+            set ("chorus", between (0.0f, 0.2f));
+            break;
+    }
+
+    ++randomCount;
+    randomName = juce::String ("Random: ") + kindNames[kind] + " " + juce::String (randomCount);
+    currentPreset = -1;
+    ++presetChangeCounter;
+}
+
 void LumenProcessor::loadPreset (int index)
 {
     const auto& ps = lumen::getFactoryPresets();
     if (! juce::isPositiveAndBelow (index, (int) ps.size())) return;
     currentPreset = index;
+    randomName = {};
 
     // reset everything to default, then apply the preset's overrides
     for (auto* param : getParameters())
@@ -534,6 +729,7 @@ void LumenProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("preset", currentPreset, nullptr);
+    state.setProperty ("randomName", randomName, nullptr);
     state.setProperty ("uiScale", uiScale.load(), nullptr);
     state.setProperty ("darkSkin", darkSkin.load(), nullptr);
     state.setProperty ("glowMode", glowMode.load(), nullptr);
@@ -547,6 +743,7 @@ void LumenProcessor::setStateInformation (const void* data, int sizeInBytes)
         {
             auto tree = juce::ValueTree::fromXml (*xml);
             currentPreset = tree.getProperty ("preset", 0);
+            randomName = tree.getProperty ("randomName", "").toString();
             uiScale = (float) tree.getProperty ("uiScale", 0.78f);
             darkSkin = (bool) tree.getProperty ("darkSkin", darkSkin.load());
             glowMode = juce::jlimit (0, 11, (int) tree.getProperty ("glowMode", glowMode.load()));

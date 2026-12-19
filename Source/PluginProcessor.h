@@ -59,6 +59,12 @@ public:
     int getCurrentPreset() const { return currentPreset; }
     void loadPreset (int index);
     juce::String getPresetName (int index) const;
+    // The name shown in the header: the preset's name, or "Random: Pluck" after the dice button.
+    juce::String getDisplayName() const;
+    // Builds a new sound from random settings that stay musical (a random lead, pluck, pad, bell, keys or stab).
+    // It changes the sound only: master volume, arpeggiator settings, window size and skin stay as they are.
+    void randomizeSound();
+    void randomizeSound (juce::Random&);
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -113,6 +119,8 @@ private:
     lumen::LicenseManager license;
     double sr = 44100.0;
     int currentPreset = 0;
+    int randomCount = 0;
+    juce::String randomName;   // set after randomizeSound(), cleared when a preset is loaded
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LumenProcessor)
 };
