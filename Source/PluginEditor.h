@@ -165,6 +165,7 @@ private:
     void listBoxItemClicked (int row, const juce::MouseEvent&) override;
     void timerCallback() override;
     void rebuildPresetList();
+    void buildCategoryButtons();
     void selectPreset (int presetIndex);
     void stepPreset (int delta);
 
@@ -173,6 +174,8 @@ private:
 
     juce::OwnedArray<juce::TextButton> categoryButtons;
     juce::String currentCategory = "All";
+    bool byUse = true;   // browser filters: by what a sound is for (Hook, Intro...) or by its type (Rage, Keys...)
+    juce::TextButton sortButton { "BY USE" }, randomButton { "RANDOM" };
     juce::Array<int> visiblePresets;
     juce::ListBox presetList;
     juce::Label presetName;

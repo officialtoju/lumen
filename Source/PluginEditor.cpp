@@ -634,18 +634,28 @@ LumenView::LumenView (LumenProcessor& p)
     auto& s = proc.apvts;
 
     // ---- preset browser
-    for (const auto& cat : lumen::getPresetCategories())
+    buildCategoryButtons();
+    sortButton.getProperties().set ("small", true);
+    sortButton.getProperties().set ("sec", skin::SecFilter);
+    sortButton.setTooltip ("Sort the browser by what a sound is for (Hook, Intro, Drop...) or by its type (Rage, Keys, Pads...)");
+    sortButton.onClick = [this]
     {
-        auto* b = categoryButtons.add (new juce::TextButton (cat));
-        b->setToggleState (cat == currentCategory, juce::dontSendNotification);
-        b->onClick = [this, b]
-        {
-            currentCategory = b->getButtonText();
-            for (auto* other : categoryButtons) other->setToggleState (other == b, juce::dontSendNotification);
-            rebuildPresetList();
-        };
-        addAndMakeVisible (b);
-    }
+        byUse = ! byUse;
+        sortButton.setButtonText (byUse ? "BY USE" : "BY SOUND");
+        buildCategoryButtons();
+        resized();
+        rebuildPresetList();
+    };
+    addAndMakeVisible (sortButton);
+    randomButton.getProperties().set ("small", true);
+    randomButton.getProperties().set ("sec", skin::SecFx);
+    randomButton.setTooltip ("Make a new random sound. Master volume and the arpeggiator stay as they are.");
+    randomButton.onClick = [this]
+    {
+        proc.randomizeSound();
+        rebuildPresetList();
+    };
+    addAndMakeVisible (randomButton);
     presetList.setModel (this);
     presetList.setRowHeight (24);
     presetList.setOutlineThickness (0);
@@ -1001,6 +1011,7 @@ void LumenView::resized()
     sizeBox.setBounds (header.removeFromRight (90).withSizeKeepingCentre (84, 26));
     skinButton.setBounds (header.removeFromRight (62).withSizeKeepingCentre (56, 26));
     glowButton.setBounds (header.removeFromRight (122).withSizeKeepingCentre (116, 26));
+    randomButton.setBounds (header.removeFromRight (78).withSizeKeepingCentre (72, 26));
     if (licensePanel != nullptr)
     {
         licenseButton.setBounds (header.removeFromRight (76).withSizeKeepingCentre (70, 26));
@@ -1024,7 +1035,8 @@ void LumenView::resized()
 
     // browser
     browserArea = r.removeFromLeft (196);
-    auto side = browserArea.reduced (8).withTrimmedTop (26);
+    sortButton.setBounds (browserArea.getRight() - 8 - 78, browserArea.getY() + 8, 78, 20);
+    auto side = browserArea.reduced (8).withTrimmedTop (30);
     const int cols = 3;
     const int rows = (categoryButtons.size() + cols - 1) / cols;
     auto cats = side.removeFromTop (rows * 27);
@@ -1068,13 +1080,37 @@ void LumenView::resized()
     repaint();
 }
 
+void LumenView::buildCategoryButtons()
+{
+    categoryButtons.clear();
+    const auto& cats = byUse ? lumen::getPresetUses() : lumen::getPresetCategories();
+    if (! cats.contains (currentCategory)) currentCategory = "All";
+    for (const auto& cat : cats)
+    {
+        auto* b = categoryButtons.add (new juce::TextButton (cat));
+        b->setToggleState (cat == currentCategory, juce::dontSendNotification);
+        if (cat == "Start") b->setTooltip ("Play this first: the best sounds to start with");
+        b->onClick = [this, b]
+        {
+            currentCategory = b->getButtonText();
+            for (auto* other : categoryButtons) other->setToggleState (other == b, juce::dontSendNotification);
+            rebuildPresetList();
+        };
+        addAndMakeVisible (b);
+    }
+}
+
 void LumenView::rebuildPresetList()
 {
     visiblePresets.clear();
     const auto& ps = lumen::getFactoryPresets();
     for (int i = 0; i < (int) ps.size(); ++i)
-        if (currentCategory == "All" || ps[(size_t) i].category == currentCategory)
-            visiblePresets.add (i);
+    {
+        const auto& p = ps[(size_t) i];
+        const bool match = currentCategory == "All"
+                        || (currentCategory == "Start" ? p.start : (byUse ? p.use : p.category) == currentCategory);
+        if (match) visiblePresets.add (i);
+    }
     presetList.updateContent();
     presetList.selectRow (visiblePresets.indexOf (proc.getCurrentPreset()), true, true);
     presetList.repaint();
@@ -1094,10 +1130,17 @@ void LumenView::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool
     }
     g.setColour (selected ? findColour (skin::text) : findColour (skin::text).withAlpha (0.8f));
     g.setFont (lumenFont (14.0f));
-    g.drawText (preset.name, 12, 0, w - 58, h, juce::Justification::centredLeft);
+    g.drawText (preset.name, 12, 0, w - 78, h, juce::Justification::centredLeft);
+    if (preset.start)   // "Play this first"
+    {
+        juce::Path star;
+        star.addStar ({ (float) w - 62.0f, (float) h * 0.5f }, 5, 2.6f, 5.6f);
+        g.setColour (findColour (skin::accent2));
+        g.fillPath (star);
+    }
     g.setColour (findColour (skin::textDim));
     g.setFont (lumenFont (10.0f));
-    g.drawText (preset.category.toUpperCase(), w - 50, 0, 46, h, juce::Justification::centredRight);
+    g.drawText ((byUse ? preset.use : preset.category).toUpperCase(), w - 52, 0, 48, h, juce::Justification::centredRight);
 }
 
 void LumenView::listBoxItemClicked (int row, const juce::MouseEvent&)
@@ -1137,7 +1180,7 @@ void LumenView::timerCallback()
     const int c = proc.presetChangeCounter.load();
     if (c == lastPresetCounter) return;
     lastPresetCounter = c;
-    presetName.setText (proc.getPresetName (proc.getCurrentPreset()), juce::dontSendNotification);
+    presetName.setText (proc.getDisplayName(), juce::dontSendNotification);
     presetList.selectRow (visiblePresets.indexOf (proc.getCurrentPreset()), true, true);
     presetList.repaint();
 }

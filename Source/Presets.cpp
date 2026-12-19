@@ -16,12 +16,47 @@ const juce::StringArray& getPresetCategories()
     return cats;
 }
 
+const juce::StringArray& getPresetUses()
+{
+    static const juce::StringArray uses { "All", "Start", "Hook", "Intro", "Drop", "Chords", "Bass", "Loop" };
+    return uses;
+}
+
 namespace
 {
+// What each sound is for. Sounds not listed here get a use from their category.
+void applyTags (std::vector<Preset>& presets)
+{
+    struct Override { const char* name; const char* use; };
+    static const Override overrides[] = {
+        { "Rage Stab", "Drop" }, { "Rage Pluck", "Drop" }, { "Glitch Stab", "Drop" }, { "Rage Brass", "Drop" }, { "Analog Brass", "Drop" },
+        { "Rage Bell", "Intro" }, { "Ghost Keys", "Intro" }, { "Evil Pad", "Intro" }, { "Basic FM Bell", "Intro" },
+        { "Dusty Guitar", "Intro" }, { "Glass Pluck", "Intro" }, { "Triangle Pluck", "Intro" },
+        { "Analog Strings", "Chords" }, { "Warm Pad", "Chords" }, { "Basic Organ", "Chords" }, { "Basic Clav", "Chords" }, { "Basic E-Piano", "Chords" },
+        { "Rage 808", "Bass" }, { "Distorted Bass", "Bass" }, { "Basic Sub Bass", "Bass" }, { "Saw Bass", "Bass" }, { "Square Bass", "Bass" },
+        { "Acid Bass", "Bass" }, { "Wide Reese", "Bass" },
+    };
+    // The "Play this first" sounds: a quick tour of what Lumen does best.
+    static const char* const startNames[] = {
+        "Rage Lead", "Hyper Lead", "Rage Bell", "Rage Stab", "808 Sub Glide",
+        "Ghost Keys", "Crystal EP", "Midnight Haze", "Hyper Arp", "Dream Plugg" };
+
+    for (auto& p : presets)
+    {
+        if (p.category == "Keys" || p.category == "Pads") p.use = "Chords";
+        else if (p.category == "Bells" || p.category == "Plucks") p.use = "Intro";
+        else if (p.category == "Bass") p.use = "Bass";
+        else if (p.category == "Arps") p.use = "Loop";
+        else p.use = "Hook";
+        for (const auto& o : overrides) if (p.name == o.name) p.use = o.use;
+        for (const char* n : startNames) if (p.name == n) p.start = true;
+    }
+}
+
 // Every preset in the full version. The free trial only offers the ones listed in trialNames() (a taste of each category).
 const std::vector<Preset>& allPresets()
 {
-    static const std::vector<Preset> presets =
+    static std::vector<Preset> presets =
     {
         // ---------------- RAGE (thick, bright, driven synths for rage and hyperpop trap) ----------------
         // Stacked detuned saws (Unison), glide, hard drive. Mostly dry.
@@ -620,6 +655,8 @@ const std::vector<Preset>& allPresets()
             {"delayMix",0.2f},{"delayTime",300},{"delayFb",0.35f},{"reverbMix",0.25f},{"reverbSize",0.65f},
             {"arpOn",1},{"arpRate",3},{"arpPattern",0},{"arpOct",3},{"arpGate",0.5f},{"arpSwing",0} } },
     };
+    static const bool tagged = (applyTags (presets), true);
+    (void) tagged;
     return presets;
 }
 

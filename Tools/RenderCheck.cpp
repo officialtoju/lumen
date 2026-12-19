@@ -40,6 +40,38 @@ std::vector<Event> phraseFor (const juce::String& category, double sr)
     std::sort (ev.begin(), ev.end(), [] (const Event& a, const Event& b) { return a.time < b.time; });
     return ev;
 }
+
+// Plays the events through the plugin in odd block sizes and returns what came out.
+juce::AudioBuffer<float> renderEvents (LumenProcessor& proc, std::vector<Event> events, double sr, double seconds, bool& finite)
+{
+    const int hostSizes[] = { 512, 1024, 4096, 37, 2048, 8192, 1, 333 };
+    const int total = (int) (sr * seconds);
+    juce::AudioBuffer<float> full (2, total);
+    full.clear();
+    size_t next = 0;
+    int pos = 0, b = 0;
+    finite = true;
+    while (pos < total)
+    {
+        const int n = juce::jmin (hostSizes[b++ % 8], total - pos);
+        juce::AudioBuffer<float> buf (2, n);
+        juce::MidiBuffer midi;
+        while (next < events.size() && events[next].time < pos + n)
+        {
+            midi.addEvent (events[next].msg, juce::jmax (0, events[next].time - pos));
+            ++next;
+        }
+        proc.processBlock (buf, midi);
+        for (int c = 0; c < 2; ++c)
+        {
+            const float* d = buf.getReadPointer (c);
+            for (int s = 0; s < n; ++s) if (! std::isfinite (d[s])) finite = false;
+            full.copyFrom (c, pos, buf, c, 0, n);
+        }
+        pos += n;
+    }
+    return full;
+}
 }
 
 int main (int argc, char** argv)
@@ -175,6 +207,62 @@ int main (int argc, char** argv)
             w->writeFromAudioSampleBuffer (full, 0, total);
         else
             delete stream;
+    }
+
+    // ---- 2b. every sound has a use, and there are 10 "Play this first" sounds
+    {
+        int starts = 0, untagged = 0;
+        for (const auto& p : presets)
+        {
+            if (p.start) ++starts;
+            if (p.use.isEmpty() || p.use == "All" || p.use == "Start" || ! lumen::getPresetUses().contains (p.use)) ++untagged;
+        }
+       #if LUMEN_TRIAL
+        const bool startsOk = starts >= 1;
+       #else
+        const bool startsOk = starts == 10;
+       #endif
+        std::printf ("use tags: %d untagged, %d start sounds  %s\n", untagged, starts, (untagged == 0 && startsOk) ? "OK" : "FAIL");
+        if (untagged != 0 || ! startsOk) ++failures;
+    }
+
+    // ---- 2c. the dice button: random sounds must be finite, audible and not clipping; master and arp stay put
+    {
+        juce::Random rnd (20240601);
+        LumenProcessor rp;
+        rp.setPlayConfigDetails (0, 2, sr, announced);
+        rp.prepareToPlay (sr, announced);
+        rp.loadPreset (0);
+        const float masterBefore = rp.apvts.getRawParameterValue ("master")->load();
+        int bad = 0, seenKinds = 0;
+        std::set<juce::String> kinds;
+        float minPeak = 10.0f, maxPeak = 0.0f;
+        for (int n = 0; n < 72; ++n)
+        {
+            rp.randomizeSound (rnd);
+            rp.reset();
+            const auto name = rp.getDisplayName();
+            kinds.insert (name.fromFirstOccurrenceOf (": ", false, false).upToFirstOccurrenceOf (" ", false, false));
+            bool finite = true;
+            auto full = renderEvents (rp, phraseFor (name.contains ("Lead") ? "Leads" : "Keys", sr), sr, 6.0, finite);
+            const float peak = full.getMagnitude (0, full.getNumSamples());
+            minPeak = juce::jmin (minPeak, peak);
+            maxPeak = juce::jmax (maxPeak, peak);
+            if (! (finite && peak > 0.02f && peak <= 1.0f))
+            {
+                std::printf ("  FAIL random sound %d (%s): peak %.3f finite %d\n", n + 1, name.toRawUTF8(), peak, (int) finite);
+                ++bad;
+            }
+        }
+        seenKinds = (int) kinds.size();
+        const bool masterOk = rp.apvts.getRawParameterValue ("master")->load() == masterBefore;
+        const bool nameOk = rp.getDisplayName().startsWith ("Random");
+        rp.loadPreset (3);
+        const bool clearedOk = ! rp.getDisplayName().startsWith ("Random") && rp.getDisplayName() == rp.getPresetName (3);
+        std::printf ("random sounds: 72 made, %d bad, %d kinds, peak %.3f..%.3f, master kept %d, name %d, name cleared on preset %d  %s\n",
+                     bad, seenKinds, minPeak, maxPeak, (int) masterOk, (int) nameOk, (int) clearedOk,
+                     (bad == 0 && seenKinds == 6 && masterOk && nameOk && clearedOk) ? "OK" : "FAIL");
+        if (! (bad == 0 && seenKinds == 6 && masterOk && nameOk && clearedOk)) ++failures;
     }
 
     // ---- 3. screenshot of the plugin window (used for checking the UI and on the website)
