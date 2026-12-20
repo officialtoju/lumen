@@ -102,12 +102,18 @@ jobs:
       # ---- package ready-to-install zips (done on each OS so bundles keep their permissions)
       - name: Package (macOS)
         if: runner.os == 'macOS'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           set -e
           OUT=build/Lumen_artefacts/Release
           mkdir -p pkg/Lumen
           cp -R "$OUT/VST3/Lumen.vst3" "$OUT/AU/Lumen.component" "$OUT/Standalone/Lumen.app" pkg/Lumen/
-          for b in pkg/Lumen/*; do codesign --force --deep --sign - "$b"; done
+          bash tools/mac-sign.sh pkg/Lumen
           cp legal/txt/*.txt pkg/Lumen/
           ditto -c -k --keepParent pkg/Lumen Lumen-macOS.zip
 
@@ -267,12 +273,18 @@ jobs:
           auval -v aumu LmT1 Lumn
       - name: Package (macOS)
         if: runner.os == 'macOS'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           set -e
           OUT=build/Lumen_artefacts/Release
           mkdir -p "pkg/Lumen Trial"
           cp -R "$OUT/VST3/Lumen Trial.vst3" "$OUT/AU/Lumen Trial.component" "$OUT/Standalone/Lumen Trial.app" "pkg/Lumen Trial/"
-          for b in "pkg/Lumen Trial/"*; do codesign --force --deep --sign - "$b"; done
+          bash tools/mac-sign.sh "pkg/Lumen Trial"
           cp legal/txt/*.txt "pkg/Lumen Trial/"
           ditto -c -k --keepParent "pkg/Lumen Trial" Lumen-Trial-macOS.zip
       - name: Package (Windows)

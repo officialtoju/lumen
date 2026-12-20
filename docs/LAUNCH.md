@@ -167,7 +167,7 @@ Content ideas:
 ## 8. Things you might be missing
 
 - **Trademark:** "Lumen" is a common name. Search the USPTO (tmsearch.uspto.gov), EUIPO and WIPO databases for software or audio products named Lumen before you spend on branding. A name clash is the most expensive mistake on this list.
-- **Mac notarization:** without Apple's notarization, macOS shows scary warnings or blocks the plugin. It needs an Apple Developer account ($99 per year). Builds are currently signed only with an ad-hoc signature, so customers have to run the `xattr` command. Ask me to add notarization to CI once you have the account.
+- **Mac notarization:** without Apple's notarization, macOS shows scary warnings or blocks the plugin. It needs an Apple Developer account ($99 per year). The build is ready for it (`tools/mac-sign.sh`). Until the five GitHub secrets below exist, builds are signed only with an ad-hoc signature, so customers have to run the `xattr` command. Setup steps: see "Mac signing and notarization" below.
 - **Windows signing:** unsigned downloads get a SmartScreen warning. Azure Trusted Signing or an OV/EV certificate (about $10 to $500 per year) fixes this.
 - **Business entity, bank and accounting:** use a business bank account, keep books (Wave, QuickBooks, or an accountant), and check whether a sole proprietorship or LLC fits where you live.
 - **Chargebacks:** Stripe charges about $15 per dispute. Fast refunds within the 4-day window avoid most of them.
@@ -220,3 +220,27 @@ Everything below runs automatically on every push (GitHub Actions).
 5. Delete the old unlicensed releases (v1.0.0 to v1.5.0) on GitHub.
 6. Point the site at lumenaudiovst.com, check HTTPS.
 7. Post on Instagram.
+
+
+## Mac signing and notarization (no more malware warning)
+
+macOS shows "Apple could not verify Lumen is free of malware" for any download that isn't signed with an Apple Developer ID and notarized by Apple. Only Apple can remove that warning. The cost is the Apple Developer Program, 99 USD a year.
+
+1. **Join the Apple Developer Program** at developer.apple.com/programs (enroll as an individual or as an organization; approval can take a day or two).
+2. **Make the certificate.** On a Mac, open Keychain Access, then Certificate Assistant, then "Request a Certificate From a Certificate Authority" and save the request file. On developer.apple.com, open Certificates, click +, choose **Developer ID Application**, upload the request and download the certificate. Double-click it to add it to Keychain Access.
+3. **Export it.** In Keychain Access, find "Developer ID Application: your name", right-click it, Export, save as `lumen.p12` and choose a password.
+4. **Make an app-specific password** at appleid.apple.com (Sign-In and Security, then App-Specific Passwords).
+5. **Find your Team ID** on developer.apple.com under Membership details (10 letters and digits).
+6. **Add five GitHub secrets** (repo Settings, Secrets and variables, Actions):
+
+   | Secret | Value |
+   |---|---|
+   | `MACOS_CERT_P12` | the `.p12` file as base64: run `base64 -i lumen.p12 | pbcopy` in Terminal and paste |
+   | `MACOS_CERT_PASSWORD` | the password from step 3 |
+   | `APPLE_ID` | your Apple ID email |
+   | `APPLE_TEAM_ID` | the Team ID from step 5 |
+   | `APPLE_APP_PASSWORD` | the app-specific password from step 4 |
+
+7. Push a version tag as usual. The Mac builds are then signed, sent to Apple for notarization (usually a few minutes), stapled and zipped. If Apple rejects a build, the log in the "Package (macOS)" step says why.
+
+After the first notarized release, the Terminal line on the Mac help page is only needed for people who downloaded an older version. Never share the `.p12` file or these secrets in chat or email.
