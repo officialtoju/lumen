@@ -13,6 +13,12 @@ on:
       dry_run:
         description: "Only show who would get an email (1 = yes)"
         default: "1"
+      key_for_early_buyers:
+        description: "Give buyers who have no licence key yet a new one in this email (1 = yes)"
+        default: "0"
+      days_back:
+        description: "How far back to look for buyers, in days"
+        default: "365"
 
 concurrency:
   group: send-update-email
@@ -45,8 +51,20 @@ jobs:
           REPLY_TO: ${{ vars.REPLY_TO }}
           UPDATE_VERSION: ${{ inputs.version }}
           DRY_RUN: ${{ inputs.dry_run }}
+          DAYS_BACK: ${{ inputs.days_back }}
+          KEY_FOR_EARLY_BUYERS: ${{ inputs.key_for_early_buyers }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          LUMEN_ADMIN_TOKEN: ${{ secrets.LUMEN_ADMIN_TOKEN }}
           STATE_FILE: state/updates.json
-        run: node tools/send-update-email.mjs
+        run: |
+          # licence checks: the same server and admin token the download emails use (unless keys are off)
+          if [ "${{ vars.LUMEN_LICENSE_URL }}" != "off" ] && [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            tok=${LUMEN_ADMIN_TOKEN:-$(printf 'lumen-admin:%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-64)}
+            echo "::add-mask::$tok"
+            export ADMIN_TOKEN="$tok"
+            export LICENSE_URL=$(tr -d ' \r\n' < licensing/server-url.txt)
+          fi
+          node tools/send-update-email.mjs
       - name: Save the list
         if: ${{ always() && inputs.dry_run != '1' }}
         run: |
