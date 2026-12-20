@@ -175,6 +175,55 @@ int main()
         check ("switched off: produces nothing, the keys play normally", simulate (r).empty());
     }
 
+
+    std::printf("new notes sound at once\n");
+    {
+        // host playing, grid steps at 0, 6000, 12000 ...; the key arrives between two steps
+        Run r; r.settings = base(); r.hostPlaying = true; r.bpm = 120.0; r.ppq0 = 0.0; r.total = 24000;
+        r.script = { { 2000, 0, 60, 100 } };
+        auto on = ons (simulate (r));
+        check ("first key between two steps: sounds on that sample, then back on the grid",
+              on.size() >= 3 && on[0].at == 2000 && on[1].at == 6000 && on[2].at == 12000, on.empty() ? "" : std::to_string (on[0].at));
+    }
+    {
+        Run r; r.settings = base(); r.hostPlaying = true; r.bpm = 120.0; r.ppq0 = 0.0; r.total = 24000;
+        r.script = { { 5800, 0, 60, 100 } };
+        auto on = ons (simulate (r));
+        check ("key just before a step (under 15 ms): no double hit, the step plays it",
+              on.size() >= 2 && on[0].at == 6000 && on[1].at == 12000, on.empty() ? "" : std::to_string (on[0].at));
+    }
+    {
+        Run r; r.settings = base(); r.hostPlaying = true; r.bpm = 120.0; r.ppq0 = 0.0; r.total = 24000;
+        r.script = { { 0, 0, 60, 100 }, { 8000, 0, 64, 100 } };
+        auto on = ons (simulate (r));
+        bool at8000 = false; for (auto& e : on) if (e.at == 8000 && e.note == 64) at8000 = true;
+        bool grid = false; for (auto& e : on) if (e.at == 12000) grid = true;
+        bool noFlam = true; for (size_t i = 1; i < on.size(); ++i) if (on[i].at - on[i - 1].at < 720) noFlam = false;
+        check ("a key added to a running pattern sounds on that sample", at8000);
+        check ("and the pattern carries on at the next grid step, with no flam", grid && noFlam);
+    }
+    {
+        Run r; r.settings = base(); r.hostPlaying = true; r.bpm = 120.0; r.ppq0 = 0.0; r.total = 24000;
+        r.script = { { 2000, 0, 60, 100 }, { 2000, 0, 64, 100 }, { 2000, 0, 67, 100 } };
+        auto on = ons (simulate (r));
+        int at2000 = 0; for (auto& e : on) if (e.at == 2000) ++at2000;
+        check ("a chord pressed on one sample sounds as one note, not three", at2000 == 1 && on[0].note == 60, std::to_string (at2000));
+    }
+    {
+        Run r; r.settings = base(); r.total = 12000;   // not synced (standalone): steps at 0 and 6000
+        r.script = { { 0, 0, 60, 100 }, { 3000, 0, 64, 100 } };
+        auto on = ons (simulate (r));
+        bool at3000 = false; for (auto& e : on) if (e.at == 3000 && e.note == 64) at3000 = true;
+        check ("not synced: a key added mid-step sounds at once too", at3000);
+    }
+    {
+        Run r; r.settings = base(); r.hostPlaying = true; r.bpm = 120.0; r.ppq0 = 0.0; r.total = 24000; r.blockSizes = { 37, 1, 333, 64 };
+        r.script = { { 2000, 0, 60, 100 }, { 8000, 0, 64, 100 } };
+        auto on = ons (simulate (r));
+        bool a = false, b = false; for (auto& e : on) { if (e.at == 2000 && e.note == 60) a = true; if (e.at == 8000 && e.note == 64) b = true; }
+        check ("the same with awkward block sizes", a && b);
+    }
+
     std::printf ("switching on and off\n");
     {
         Run r; r.settings = base(); r.settings.on = false; r.script = chord; r.total = 24000;
@@ -202,11 +251,12 @@ int main()
     {
         Run r; r.settings = base(); r.script = chord; r.hostPlaying = true; r.bpm = 120.0; r.ppq0 = 0.1; r.total = 48000 * 2;
         auto on = ons (simulate (r));
-        // grid: a step every 0.25 beat = 6000 samples, starting at beat 0.25 => (0.25 - 0.1) * 24000 = 3600 samples in
-        bool grid = on.size() > 10;
-        for (size_t i = 0; i < on.size(); ++i)
-            if (std::abs (on[i].at - (3600 + (long) i * 6000)) > 1) grid = false;
-        check ("locks to the host's beat grid and waits for the next step", grid, on.empty() ? "" : std::to_string (on[0].at));
+        // The first key sounds on the spot (sample 0). The pattern then follows the grid: a step every 0.25 beat = 6000 samples,
+        // the first at beat 0.25 => (0.25 - 0.1) * 24000 = 3600 samples in.
+        bool grid = on.size() > 10 && on[0].at == 0;
+        for (size_t i = 1; i < on.size(); ++i)
+            if (std::abs (on[i].at - (3600 + (long) (i - 1) * 6000)) > 1) grid = false;
+        check ("the first key sounds at once, then the pattern follows the host's beat grid", grid, on.empty() ? "" : std::to_string (on[0].at));
     }
     {
         Run r; r.settings = base(); r.script = chord; r.hostPlaying = true; r.bpm = 120.0; r.ppq0 = 0.0; r.total = 48000 * 4;
