@@ -166,7 +166,11 @@ void LicenseManager::enqueue (std::function<void()> task)
 
 LicenseReply LicenseManager::post (const juce::String& path, const juce::var& body)
 {
-    return opt.transport ? opt.transport (path, body) : httpPost (opt.baseUrl, path, body);
+    auto r = opt.transport ? opt.transport (path, body) : httpPost (opt.baseUrl, path, body);
+    // A server error, a rate limit or a reply that isn't JSON (e.g. a Cloudflare error page) says nothing about the key.
+    // Treat it like "no connection", so a paying customer inside the offline grace period isn't switched off by an outage.
+    if (! r.networkError && (r.status >= 500 || r.status == 429 || ! r.body.isObject())) r.networkError = true;
+    return r;
 }
 
 //==============================================================================
