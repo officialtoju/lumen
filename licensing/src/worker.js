@@ -356,8 +356,15 @@ async function stripeWebhook(request, env, ctx, now) {
     const free = obj.payment_status === "no_payment_required" && obj.amount_total === 0;
     if (obj.payment_status !== "paid" && !free) return json({ ok: true, ignored: "unpaid" }, 200);
     if (env.PAYMENT_LINK_ID && obj.payment_link !== env.PAYMENT_LINK_ID) return json({ ok: true, ignored: "other_product" }, 200);
-    const r = await deliver(env, { id: obj.id, email: obj.customer_details && obj.customer_details.email,
-                                   name: obj.customer_details && obj.customer_details.name, paymentIntent: obj.payment_intent }, now);
+    let r;
+    try {
+      r = await deliver(env, { id: obj.id, email: obj.customer_details && obj.customer_details.email,
+                               name: obj.customer_details && obj.customer_details.name, paymentIntent: obj.payment_intent }, now);
+    } catch (err) {
+      // e.g. a database error: forget the event id, or Stripe's retry would be dropped as a duplicate
+      await env.DB.prepare("DELETE FROM events WHERE id = ?1").bind(event.id).run().catch(() => {});
+      throw err;
+    }
     if (!r.ok) {
       // let Stripe send the event again later (it retries for up to 3 days); the backup checker also picks it up
       await env.DB.prepare("DELETE FROM events WHERE id = ?1").bind(event.id).run();

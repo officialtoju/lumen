@@ -449,3 +449,21 @@ test("trial: needs the email service to be set up, and the website may call it",
   assert.equal(pre.headers.get("Access-Control-Allow-Origin"), "https://lumenaudiovst.com");
   t.restore();
 });
+
+test("a database error while creating the licence does not make Stripe's retry look like a duplicate", async () => {
+  const t = setup();
+  const realPrepare = t.env.DB.prepare;
+  let failOnce = true;
+  t.env.DB = { ...t.env.DB, prepare: (sql) => {
+    if (failOnce && sql.includes("INSERT INTO licenses")) { failOnce = false; throw new Error("D1 unavailable"); }
+    return realPrepare(sql);
+  } };
+  const first = await stripeEvent(t.env, t.call, paidSession());
+  assert.equal(first.status, 500);
+  const retry = await stripeEvent(t.env, t.call, paidSession());
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.created, true);
+  assert.equal(retry.body.duplicate, undefined);
+  assert.equal(t.sent.length, 1);
+  t.restore();
+});

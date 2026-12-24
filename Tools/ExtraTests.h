@@ -26,6 +26,7 @@ struct FakeServer
     std::set<juce::String> valid, refunded;
     juce::String ownerEmail = "owner@example.com";
     bool offline = false;
+    int serverError = 0;       // e.g. 500: the server is up but broken (or a Cloudflare error page)
     int maxDevices = 2, resets = 0;
     int calls = 0;
 
@@ -45,6 +46,7 @@ struct FakeServer
     {
         ++calls;
         if (offline) return {};
+        if (serverError) return reply (serverError, juce::var());
         const auto key = body.getProperty ("key", {}).toString();
         const auto dev = body.getProperty ("deviceId", {}).toString();
         if (! valid.count (key)) return err (404, "invalid_key");
@@ -152,6 +154,20 @@ inline void licenseTests()
         check ("licensed again once the internet is back", a->getState() == S::Licensed);
         a.mgr.reset(); clock += 5 * DAY; srv.offline = true; a.make(); a->start();
         check ("grace period restarts after a successful check", a->getState() == S::Licensed);
+    }
+    {   // a broken server (HTTP 500) must not switch off a paying customer
+        FakeServer srv; srv.valid = { K1 }; juce::int64 clock = 1'800'000'000;
+        Machine a (srv, "A", clock);
+        a->activate (K1);
+        a.mgr.reset(); srv.serverError = 500; clock += 2 * DAY; a.make(); a->start();
+        check ("server error 500 inside the grace period: still licensed", a->getState() == S::Licensed && a->isUsable(), a->getMessage());
+        a.mgr.reset(); clock += 40 * DAY; a.make(); a->start();
+        check ("server error 500 after the grace period: Offline, not Unlicensed", a->getState() == S::Offline, a->getMessage());
+        check ("the saved key is kept", a.folder.getChildFile ("license.json").existsAsFile());
+        srv.serverError = 0; a.mgr.reset(); a.make(); a->start();
+        check ("licensed again once the server is fixed", a->getState() == S::Licensed);
+        srv.serverError = 503; a->deactivate();
+        check ("deactivate during an outage keeps the key and the slot", a->getState() == S::Licensed && a.folder.getChildFile ("license.json").existsAsFile(), a->getMessage());
     }
     {   // refunds and freed slots
         FakeServer srv; srv.valid = { K1 }; juce::int64 clock = 1'800'000'000;
