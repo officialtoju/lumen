@@ -209,6 +209,45 @@ int main (int argc, char** argv)
             delete stream;
     }
 
+    // ---- 2a. no click at the start of a note: the first half millisecond must be nearly silent
+    {
+        int bad = 0;
+        float worst = 0.0f; juce::String worstName;
+        LumenProcessor cp;
+        cp.setPlayConfigDetails (0, 2, sr, announced);
+        cp.prepareToPlay (sr, announced);
+        const int first = (int) (0.0005 * sr), window = (int) (0.1 * sr);
+        auto onsetRatio = [&] (const juce::String& label) -> float
+        {
+            cp.reset();
+            std::vector<Event> ev;
+            ev.push_back ({ 0, juce::MidiMessage::noteOn (1, 60, 0.9f) });
+            ev.push_back ({ (int) (0.5 * sr), juce::MidiMessage::noteOff (1, 60) });
+            bool finite = true;
+            auto out = renderEvents (cp, ev, sr, 0.6, finite);
+            const float early = juce::jmax (out.getMagnitude (0, 0, first), out.getMagnitude (1, 0, first));
+            const float whole = juce::jmax (out.getMagnitude (0, 0, window), out.getMagnitude (1, 0, window));
+            const float ratio = whole > 0.01f ? early / whole : 0.0f;
+            if (ratio > worst) { worst = ratio; worstName = label; }
+            return ratio;
+        };
+        for (int i = 0; i < (int) presets.size(); ++i)
+        {
+            cp.loadPreset (i);
+            if (onsetRatio (presets[(size_t) i].name) > 0.12f) { ++bad; std::printf ("  FAIL click at the start of %s\n", presets[(size_t) i].name.toRawUTF8()); }
+        }
+        // the worst case on purpose: 7 stacked saws, 1 ms attack, wide open filter, no effects
+        cp.loadPreset (0);
+        for (auto [id, v] : std::vector<std::pair<const char*, float>> { { "oscAWave", 2 }, { "unison", 7 }, { "oscBWave", 3 }, { "oscBMix", 0.6f },
+                                                                       { "aA", 0.001f }, { "aS", 1.0f }, { "cutoff", 18000 }, { "mono", 0 },
+                                                                       { "reverbMix", 0 }, { "chorus", 0 }, { "drive", 0 } })
+            cp.apvts.getParameter (id)->setValueNotifyingHost (cp.apvts.getParameter (id)->convertTo0to1 (v));
+        if (onsetRatio ("worst case: 7 saws, 1 ms attack") > 0.12f) { ++bad; std::printf ("  FAIL click in the worst case\n"); }
+        std::printf ("note starts: worst first-0.5-ms level is %.3f of the note's peak (%s)  %s\n",
+                     worst, worstName.toRawUTF8(), bad == 0 ? "OK" : "FAIL");
+        if (bad != 0) ++failures;
+    }
+
     // ---- 2b. every sound has a use, and there are 10 "Play this first" sounds
     {
         int starts = 0, untagged = 0;

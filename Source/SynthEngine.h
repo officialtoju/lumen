@@ -137,6 +137,17 @@ private:
     std::array<float, 4> s {};
 };
 
+// The amp envelope as the voice uses it: an attack or release of nearly 0 ms is a step in the signal, which clicks.
+// Each note also fades in over a few milliseconds (see Voice::start), so even a 1 ms attack with detuned, out-of-phase
+// unison saws starts cleanly.
+constexpr float kMinAttackSec = 0.002f, kMinReleaseSec = 0.005f, kNoteFadeInSec = 0.004f;
+inline juce::ADSR::Parameters safeAmpEnv (juce::ADSR::Parameters e)
+{
+    e.attack = std::max (e.attack, kMinAttackSec);
+    e.release = std::max (e.release, kMinReleaseSec);
+    return e;
+}
+
 class Voice
 {
 public:
@@ -161,10 +172,12 @@ public:
 
         vel = velocity;
         pan = panPos;
-        amp.setParameters (p.ampEnv);
+        amp.setParameters (safeAmpEnv (p.ampEnv));
         filt.setParameters (p.filtEnv);
         if (! isActive())
         {
+            fadeIn = 0.0f;                                  // a fresh note fades in over a few milliseconds: no click
+            fadeInc = 1.0f / (kNoteFadeInSec * sampleRate);
             oscA.reset (Oscillator::zeroPhase (p.waveA));
             for (int u = 0; u < (int) uni.size(); ++u)      // spread the starting phases so the copies don't line up
                 uni[(size_t) u].reset (wrap01 (Oscillator::zeroPhase (p.waveA) + 0.137f * (float) (u + 1)));
@@ -194,7 +207,7 @@ public:
     }
 
     void release() { held = false; amp.noteOff(); filt.noteOff(); }
-    void kill()    { held = false; amp.reset(); filt.reset(); note = -1; }
+    void kill()    { held = false; amp.reset(); filt.reset(); note = -1; fadeIn = 1.0f; }
 
     bool isActive() const { return amp.isActive(); }
     bool isHeld() const   { return held; }
@@ -205,7 +218,7 @@ public:
                  const float* lfo, float vibDepth, float cutoffModSemis)
     {
         if (! isActive()) return;
-        amp.setParameters (p.ampEnv);
+        amp.setParameters (safeAmpEnv (p.ampEnv));
         filt.setParameters (p.filtEnv);
 
         const float detuneRatio = std::exp2 (p.detuneCents / 1200.0f + p.octB);
@@ -272,7 +285,13 @@ public:
             const float fc = p.cutoff * keyMul * velMul * modMul * std::exp2 (octaves);
             const float filtered = p.ladder ? ladder.process (s * 0.6f, fc, p.res, sampleRate)
                                             : filter.process (s * 0.6f, fc, p.res, sampleRate);
-            const float y = filtered * amp.getNextSample() * gain;
+            float fade = 1.0f;
+            if (fadeIn < 1.0f)
+            {
+                fadeIn = std::min (1.0f, fadeIn + fadeInc);
+                fade = fadeIn * fadeIn * (3.0f - 2.0f * fadeIn);   // smoothstep
+            }
+            const float y = filtered * amp.getNextSample() * gain * fade;
 
             outL[i] += y * panL;
             outR[i] += y * panR;
@@ -292,6 +311,7 @@ private:
     float fmIdxStart = 0.0f, fmIdxEnv = 0.0f, fmIdxCoeff = 0.0f;
     float tineIdx = 0.0f, tineIdxCoeff = 0.0f, tineAmp = 0.0f, tineAmpCoeff = 0.0f;
     float vibFade = 1.0f, vibFadeInc = 1.0f;
+    float fadeIn = 1.0f, fadeInc = 0.0f;
     int note = -1;
     bool held = false;
     juce::uint32 startOrder = 0;
