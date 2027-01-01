@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open Lumen on a Mac — Lumen</title>
+  <title>Open Lumen on a Mac, and in Logic Pro — Lumen</title>
   <meta name="description" content="macOS blocks apps that aren't from the App Store. How to open Lumen on your Mac in 30 seconds, step by step.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
@@ -51,6 +51,21 @@
             Ableton Live: Preferences &rarr; Plug-ins, then Rescan.<br>
             Logic Pro: Logic Pro &rarr; Settings &rarr; Plug-in Manager, select Lumen, click Reset &amp; Rescan Selection.</small></div></li>
         </ol>
+
+        <h2>Logic Pro doesn't show Lumen?</h2>
+        <p>Logic only loads the <strong>AU</strong> version, the file called <code>Lumen.component</code>. The <code>.vst3</code> file doesn't work in Logic. Lumen is built for both Apple Silicon and Intel Macs.</p>
+        <ol class="steps">
+          <li><span>1</span><div><strong>Quit Logic Pro.</strong> Download the newest Lumen from this site and unzip it.</div></li>
+          <li><span>2</span><div><strong>Copy the AU to the right folder.</strong> In Finder, press <strong>Shift + Command + G</strong>, paste <code>~/Library/Audio/Plug-Ins/Components</code> and press Enter. Create the folder if it's missing. Drag <code>Lumen.component</code> into it.<br>
+            <small>Delete any older Lumen files from that folder first, so only one copy is there.</small></div></li>
+          <li><span>3</span><div><strong>Remove the macOS block.</strong> Run the Terminal line from section 2 above. Nothing is printed when it works.</div></li>
+          <li><span>4</span><div><strong>Make Logic scan it again.</strong> Open Logic Pro, then <strong>Logic Pro &rarr; Settings &rarr; Plug-in Manager</strong>. Find <strong>Lumen</strong> (manufacturer Lumen Audio), select it and click <strong>Reset &amp; Rescan Selection</strong>. If it isn't listed, click <strong>Reset &amp; Rescan All</strong> and wait. The status should say Passed.</div></li>
+          <li><span>5</span><div><strong>Use it.</strong> Create a <strong>Software Instrument</strong> track, click the instrument slot and choose <strong>AU Instruments &rarr; Lumen Audio &rarr; Lumen</strong>. Enter your licence key and click <strong>Activate</strong>. Lumen makes no sound without a key.</div></li>
+        </ol>
+        <p><strong>Still not there?</strong> Open Terminal and run these three lines one at a time, then email the text they print to <a href="mailto:support@lumenaudiovst.com">support@lumenaudiovst.com</a>, together with your macOS and Logic Pro versions:</p>
+        <div class="cmd" id="cmd3"><span>auval -v aumu Lm01 Lumn</span><button type="button" data-copy="cmd3">Copy</button></div>
+        <div class="cmd" id="cmd4"><span>codesign -dv --verbose=4 ~/Library/Audio/Plug-Ins/Components/Lumen.component</span><button type="button" data-copy="cmd4">Copy</button></div>
+        <div class="cmd" id="cmd5"><span>xattr -l ~/Library/Audio/Plug-Ins/Components/Lumen.component</span><button type="button" data-copy="cmd5">Copy</button></div>
 
         <h2>Still blocked?</h2>
         <p><strong>Use the Privacy &amp; Security setting.</strong> Open <strong>System Settings &rarr; Privacy &amp; Security</strong>, scroll down to the Security section, find the message about Lumen and click <strong>Open Anyway</strong>. Then try opening Lumen again.</p>
