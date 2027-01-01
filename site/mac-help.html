@@ -53,12 +53,12 @@
         </ol>
 
         <h2>Logic Pro doesn't show Lumen?</h2>
-        <p>Logic only loads the <strong>AU</strong> version, the file called <code>Lumen.component</code>. The <code>.vst3</code> file doesn't work in Logic. This works on Apple Silicon Macs (M1 to M5) and Intel Macs.</p>
+        <p>Logic only loads the <strong>AU</strong> version, the file called <code>Lumen.component</code>. The <code>.vst3</code> file doesn't work in Logic. Lumen is built for both Apple Silicon and Intel Macs.</p>
         <ol class="steps">
           <li><span>1</span><div><strong>Quit Logic Pro.</strong> Download the newest Lumen from this site and unzip it.</div></li>
           <li><span>2</span><div><strong>Copy the AU to the right folder.</strong> In Finder, press <strong>Shift + Command + G</strong>, paste <code>~/Library/Audio/Plug-Ins/Components</code> and press Enter. Create the folder if it's missing. Drag <code>Lumen.component</code> into it.<br>
             <small>Delete any older Lumen files from that folder first, so only one copy is there.</small></div></li>
-          <li><span>3</span><div><strong>Remove the macOS block.</strong> Run the line from step 2 above in Terminal. Nothing is printed when it works.</div></li>
+          <li><span>3</span><div><strong>Remove the macOS block.</strong> Run the Terminal line from section 2 above. Nothing is printed when it works.</div></li>
           <li><span>4</span><div><strong>Make Logic scan it again.</strong> Open Logic Pro, then <strong>Logic Pro &rarr; Settings &rarr; Plug-in Manager</strong>. Find <strong>Lumen</strong> (manufacturer Lumen Audio), select it and click <strong>Reset &amp; Rescan Selection</strong>. If it isn't listed, click <strong>Reset &amp; Rescan All</strong> and wait. The status should say Passed.</div></li>
           <li><span>5</span><div><strong>Use it.</strong> Create a <strong>Software Instrument</strong> track, click the instrument slot and choose <strong>AU Instruments &rarr; Lumen Audio &rarr; Lumen</strong>. Enter your licence key and click <strong>Activate</strong>. Lumen makes no sound without a key.</div></li>
         </ol>
